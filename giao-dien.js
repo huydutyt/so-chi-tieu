@@ -1,5 +1,8 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
+const PHIEN_BAN = '14, ngày 23/12';
+/* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
+const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const APP_URL = 'https://huydutyt.github.io/so-chi-tieu/';
 const LY_DO = {'ghi nhớ':'Xếp theo lựa chọn trước của bạn','từ khóa':'Xếp theo nội dung chuyển khoản','cửa hàng':'Nhận ra tên cửa hàng','hóa đơn Grab':'Khớp với hóa đơn Grab trong Gmail','tự chọn':'Bạn đã tự chọn nhóm','nhập tay':'Bạn nhập tay','giữa tài khoản':'Chuyển giữa hai tài khoản của bạn, không tính là thu chi','luật':'Xếp theo luật bạn đặt'};
 let CHE=false;
@@ -139,7 +142,7 @@ function sapToi(den){
 let TR='hom', S={k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,them:60,chon:null,thang:null,thangX:null,bang:false,kieu:null,loai:null}, SAP=null;
 const TRANG=[['hom','Hôm nay','nha'],['gd','Giao dịch','ds'],['dt','Dòng tiền','dong'],['kh','Kế hoạch','kh'],['gt','Gói và thẻ','the'],['bc','Báo cáo','bc']];
 const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi'};
-function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{kieu:null,loai:null,nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); scrollTo(0,0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
+function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{kieu:null,loai:null,nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); cuon(0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
 try{ google.script.history.setChangeHandler(e=>{ if(D) di(e.location.hash||'hom',{},true); }); }catch(e){}
 function veDau(){
   const nut=([t,ten])=>el('button',{'aria-current':TR===t||(t==='gd'&&TR==='noi')?'page':null,chu:ten,onclick:()=>di(t)}), d=['hom','gd','noi','kh'];
@@ -149,7 +152,7 @@ function veDau(){
   const t2=(t,ten,i,on)=>el('button',{'aria-current':on?'page':null,onclick:()=>di(t)},ic(i),ten);
   $('duoi').replaceChildren(t2('hom','Hôm nay','nha',TR==='hom'),t2('gd','Giao dịch','ds',TR==='gd'||TR==='noi'),el('button',{class:'cong','aria-label':'Thêm giao dịch',onclick:()=>D&&themGd()},ic('cong')),t2('kh','Kế hoạch','kh',TR==='kh'),t2('khac','Mục khác','them',!d.includes(TR)));
 }
-function ve(){ if(!D) return; const y=scrollY; $('mach').hidden=true; $('trang').replaceChildren(...{hom:tHom,gd:tGd,dt:tDt,kh:tKh,gt:tGt,bc:tBc,cai:tCai,khac:tKhac,noi:tNoi}[TR]().flat().filter(Boolean)); scrollTo(0,y); }
+function ve(){ if(!D) return; const y=cuon(); $('mach').hidden=true; $('trang').replaceChildren(...{hom:tHom,gd:tGd,dt:tDt,kh:tKh,gt:tGt,bc:tBc,cai:tCai,khac:tKhac,noi:tNoi}[TR]().flat().filter(Boolean)); cuon(y); }
 const rong = () => $('trang').clientWidth-(innerWidth<=820?40:72);
 const lk = (chu,onclick,c='') => el('button',{class:'lk '+c,chu,onclick});
 const dauM = (ten,...phai) => el('div',{class:'dauM'},el('h2',{chu:ten}),...phai);
@@ -469,7 +472,7 @@ function tCai(){
     cum('Bảo mật',D.coPin?'Đã có mã PIN':'Chưa có mã PIN',el('div',{class:'hang'},el('button',{class:'chip',chu:D.coPin?'Đổi mã PIN':'Đặt mã PIN',onclick:()=>moDatPin()}),D.coPin?el('button',{class:'chip',chu:'Khóa ngay',onclick:khoaMan}):'',LA_APP?'':el('button',{class:'chip',chu:'Đổi mã bí mật',onclick:moDoiKhoa})),bat('Ẩn số tiền trong thông báo iPhone',D.anBao,v=>lamNhanh('anTienThongBao',v?'Thông báo iPhone sẽ không hiện số tiền':'Thông báo iPhone sẽ hiện số tiền',v),'Bật nếu bạn không muốn người khác đọc được trên màn hình khóa.'),
       phu(D.saiMa?`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}. Nếu không phải bạn, hãy đổi mã bí mật.`:'Chưa có lần nào gửi sai mã bí mật.'),D.saiApp?phu(`Có ${D.saiApp.n} lần ghép máy sai mã hoặc máy lạ gọi vào, gần nhất ${lucGon(D.saiApp.t)}. Tất cả đã bị chặn.`):'',phu('Dữ liệu chỉ nằm trong Google Sheet của bạn. Trang không gọi ra nơi nào khác và không lưu giao dịch trong trình duyệt.')),
     LA_APP?'':cum('App trên điện thoại và máy tính',D.may.length?D.may.length+' máy đã ghép':'Chưa ghép máy nào',...mucApp()),
-    LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu')];
+    LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu'),phu('Phiên bản '+PHIEN_BAN+(LA_APP?`, khung ${innerHeight}/${screen.height}`:''),{style:'margin-top:16px'})];
 }
 function mucApp(){
   const ngay=t=>ngayGon(new Date(t+252e5).toISOString());

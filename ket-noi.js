@@ -59,7 +59,11 @@ window.LA_APP = true;
   window.google = { script: { run: chay(() => {}, () => {}), history: { push: (_, __, h) => { if (location.hash.slice(1) !== h) history.pushState(null, '', '#' + h); }, setChangeHandler: f => addEventListener('popstate', () => f({ location: { hash: location.hash.slice(1) } })) } } };
   if (location.hash) history.replaceState(null, '', location.pathname);
   // iPhone mở từ màn hình chính: chừa chỗ cho đồng hồ và lớp mờ của iOS, giữ trang luôn cao bằng màn hình.
-  if (navigator.standalone === true) document.documentElement.classList.add('ios-app');
+  if (navigator.standalone === true && /iPhone/.test(navigator.userAgent)) {
+    // iOS hay báo khung trang thấp hơn màn hình đúng bằng phần đồng hồ, làm thanh dưới bị hở. Lấy thẳng chiều cao màn hình.
+    const g = document.documentElement, cao = () => { const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height); g.style.setProperty('--cao', (matchMedia('(orientation:landscape)').matches ? b : a) + 'px'); };
+    g.classList.add('ios-app'); cao(); addEventListener('resize', cao);
+  }
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, daCo = !!sw.controller;
     sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
