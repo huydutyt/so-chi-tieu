@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi" data-nen="toi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Sổ chi tiêu</title>
+<meta name="theme-color" content="#131627">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ chi tiêu">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="giao-dien.css">
+</head>
+<body>
+<form id="ghep" hidden autocomplete="off"><h1>Sổ chi tiêu</h1><p>Ghép máy này một lần để bắt đầu.</p>
+<p id="ghepMh" hidden>Bạn đang mở trong trình duyệt. Hãy bấm Chia sẻ, chọn Thêm vào Màn hình chính, rồi mở app từ biểu tượng và ghép ở đó.</p>
+<ol><li>Trên chính máy này, mở trang web Sổ chi tiêu.</li><li>Vào Cài đặt, mục App trên điện thoại và máy tính, bấm Ghép máy mới rồi Chép mã.</li><li>Quay lại đây và dán mã.</li></ol>
+<label class="ten" for="ghepMa">Mã ghép<input id="ghepMa" class="nhapo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SCT1…"></label>
+<div class="loi" id="ghepLoi" role="alert"></div><div class="doi"><button type="button" class="nut" id="ghepDan">Dán mã</button><button class="nut sang" id="ghepNut">Kết nối</button></div></form>
+<form id="man" hidden autocomplete="off"><h2>Sổ chi tiêu</h2><label class="phu" for="pin">Nhập mã PIN 6 số</label><input id="pin" class="kin" inputmode="numeric" maxlength="6" autocomplete="off"><div class="loi" id="manLoi" role="alert"></div><button class="nut sang" id="manMo">Mở</button></form>
+<div id="app">
+<header id="dau"><div class="b"><span class="hieu" id="hieu">Sổ chi tiêu</span><nav class="muc-chinh" id="dhT" aria-label="Các trang"></nav><span class="phai" id="nutT"></span></div></header>
+<main id="trang" class="b" tabindex="-1" style="outline:none"><div class="trong">Đang tải…</div></main>
+<nav id="duoi" aria-label="Các trang"></nav>
+</div>
+<dialog id="hop" aria-label="Chi tiết"></dialog>
+<dialog id="bieu" class="bieu" aria-labelledby="bieuTen"><form method="dialog" novalidate>
+  <div><h2 id="bieuTen"></h2><div class="phu" id="bieuMo" style="margin-top:4px"></div></div>
+  <div id="bieuO" style="display:grid;gap:18px"></div>
+  <div class="loi" id="bieuLoi" role="alert" hidden></div>
+  <div class="doi nutluu"><button type="button" class="nut" id="bieuHuy">Hủy</button><button type="submit" class="nut sang" id="bieuLuu">Lưu</button></div>
+  <button type="button" class="lk do" id="bieuXoa" style="justify-self:center" hidden>Xóa</button>
+</form></dialog>
+<div id="mach" hidden></div>
+<div id="bao" role="status" hidden></div>
+<script src="ket-noi.js"></script>
+<script src="giao-dien.js"></script>
+</body>
+</html>
