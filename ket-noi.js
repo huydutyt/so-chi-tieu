@@ -58,5 +58,12 @@ window.LA_APP = true;
   const chay = (ok, loi) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => chay(f, loi) : k === 'withFailureHandler' ? f => chay(ok, f) : (...a) => { goi(k, a).then(ok, loi); } });
   window.google = { script: { run: chay(() => {}, () => {}), history: { push: (_, __, h) => { if (location.hash.slice(1) !== h) history.pushState(null, '', '#' + h); }, setChangeHandler: f => addEventListener('popstate', () => f({ location: { hash: location.hash.slice(1) } })) } } };
   if (location.hash) history.replaceState(null, '', location.pathname);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // iPhone mở từ màn hình chính: chừa chỗ cho đồng hồ và lớp mờ của iOS, giữ trang luôn cao bằng màn hình.
+  if (navigator.standalone === true) document.documentElement.classList.add('ios-app');
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, daCo = !!sw.controller;
+    sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+    // Có bản mới thì tự nạp lại lúc đang ở màn hình khóa, không cắt ngang việc bạn đang làm.
+    sw.addEventListener('controllerchange', () => { if (!daCo) return; const thu = () => { if (!$('man').hidden && !$('pin').value) location.reload(); else setTimeout(thu, 3000); }; thu(); });
+  }
 })();

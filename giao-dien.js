@@ -6,7 +6,7 @@ let CHE=false;
 const soN = n => Math.round(n).toLocaleString('vi-VN');
 const so = n => CHE ? '••••• đ' : soN(n)+' đ';
 const tron = n => so(Math.round(n/1000)*1000);
-const gon = n => { if(CHE) return '•••'; const a=Math.abs(n), f=(x,d)=>x.toLocaleString('vi-VN',{maximumFractionDigits:d}); return a>=1e9?f(n/1e9,2)+' tỷ':a>=1e6?f(n/1e6,a>=1e7?1:2)+' tr':a>=1e3?f(n/1e3,0)+' N':String(Math.round(n)); };
+const gon = n => { if(CHE) return '•••'; const a=Math.abs(n), f=(x,d)=>x.toLocaleString('vi-VN',{maximumFractionDigits:d}); return a>=1e9?f(n/1e9,2)+' tỷ':a>=1e6?f(n/1e6,a>=1e7?1:2)+' tr':a>=1e3?f(n/1e3,0)+'k':String(Math.round(n)); };
 const kd = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
 const dich = (m,k) => new Date(Date.UTC(+m.slice(0,4), +m.slice(5,7)-1+k, 1)).toISOString().slice(0,7);
 const cong = (s,n) => new Date(Date.parse(s+'T00:00Z')+n*864e5).toISOString().slice(0,10);
@@ -90,14 +90,18 @@ const khoangChi = (a,z) => tongCua(trong(a,z),'chi');
 const dauTien = () => D.giaoDich.reduce((m,g)=>g.t<m?g.t:m,bayGio());
 const theoNhom = (ds,loai) => { const b=boQua(), g={}; ds.forEach(x=>{ if(x.loai===loai&&!b.has(x.nhom)){ const o=g[x.nhom]??={ten:x.nhom,t:0,n:0}; o.t+=x.tien; o.n++; } }); return Object.values(g).sort((a,b)=>b.t-a.t); };
 const kyThang = m => ({tu:m+'-01',den:cong(dich(m,1)+'-01',-1)});
-const kySo = (i=S.k) => S.thang&&i===S.k?kyThang(S.thang):D.ky[Math.max(0,D.ky.length-1-i)];
+/* Giao dịch và Dòng tiền xem theo tháng tròn. Trang Hôm nay theo kỳ lương, vì "còn tiêu được" phải tính tới ngày lương về. */
+const xemThang = () => S.kieu!=='luong'&&['gd','dt','noi'].includes(TR);
+const cacKy = () => { if(!xemThang()) return D.ky; const ra=[]; for(let m=dauTien().slice(0,7);m<=D.hienTai&&ra.length<120;m=dich(m,1)) ra.push(kyThang(m)); return ra; };
+const viTri = (ks,k) => ks.findIndex(x=>x.tu===k.tu&&x.den===k.den);
+const kySo = (i=S.k) => { if(S.thang&&i===S.k) return kyThang(S.thang); const ks=cacKy(); return ks[Math.max(0,ks.length-1-i)]; };
 const theoThang = k => k.tu.slice(8)==='01'&&cong(k.den,1).slice(8)==='01'&&cach(k.tu,k.den)<31;
 const tenKy = k => theoThang(k)?'Tháng '+(+k.tu.slice(5,7))+'/'+k.tu.slice(0,4):ngayGon(k.tu)+' đến '+ngayGon(k.den);
 /* Kỳ đang chạy thì so với đúng chừng ấy ngày của kỳ trước. */
 function kyTruoc(i=S.k){
-  const k=kySo(i), j=D.ky.indexOf(k)-1; if(j<0) return null;
-  const t=D.ky[j]; if(dauTien().slice(0,10)>cong(t.tu,3)) return null;
-  const nay=i===0; let den=t.den; if(nay){ const x=cong(t.tu,cach(k.tu,D.nay)); if(x<t.den) den=x+bayGio().slice(10); }
+  const k=kySo(i), ks=cacKy(), j=viTri(ks,k)-1; if(j<0) return null;
+  const t=ks[j]; if(dauTien().slice(0,10)>cong(t.tu,3)) return null;
+  const nay=k.den>=D.nay; let den=t.den; if(nay){ const x=cong(t.tu,cach(k.tu,D.nay)); if(x<t.den) den=x+bayGio().slice(10); }
   return {...t,ds:trong(t.tu,den),nay};
 }
 /* Chuyển khoản nhập từ sao kê có dạng "người nhận · lời nhắn". Lời nhắn chung chung thì bỏ bớt. */
@@ -132,10 +136,10 @@ function sapToi(den){
   return ra.sort((a,b)=>a.ngay<b.ngay?-1:1);
 }
 /* ---------- Khung trang ---------- */
-let TR='hom', S={k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,them:60,chon:null,thang:null,thangX:null,bang:false}, SAP=null;
+let TR='hom', S={k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,them:60,chon:null,thang:null,thangX:null,bang:false,kieu:null,loai:null}, SAP=null;
 const TRANG=[['hom','Hôm nay','nha'],['gd','Giao dịch','ds'],['dt','Dòng tiền','dong'],['kh','Kế hoạch','kh'],['gt','Gói và thẻ','the'],['bc','Báo cáo','bc']];
 const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi'};
-function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); scrollTo(0,0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
+function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{kieu:null,loai:null,nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); scrollTo(0,0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
 try{ google.script.history.setChangeHandler(e=>{ if(D) di(e.location.hash||'hom',{},true); }); }catch(e){}
 function veDau(){
   const nut=([t,ten])=>el('button',{'aria-current':TR===t||(t==='gd'&&TR==='noi')?'page':null,chu:ten,onclick:()=>di(t)}), d=['hom','gd','noi','kh'];
@@ -153,8 +157,8 @@ const phu = (chu,o={}) => el('div',{class:'phu',chu,...o});
 const khoi = (...c) => el('section',{class:'khoi'},...c);
 const doan = (ds,gt,f,nhan) => el('div',{class:'doan',role:'group','aria-label':nhan},...ds.map(([g,t])=>el('button',{'aria-pressed':String(g===gt),chu:t,onclick:()=>f(g)})));
 const soTo = (n,c='') => { const e=el('div',{class:'to so '+c}); e.append(CHE?'•••••••':(n<0?'−':'')+soN(Math.abs(n)),el('small',{chu:'đ'})); return e; };
-function chonKy(){ const k=kySo(), t=S.thang, dau=dauTien().slice(0,7), i=t?(t>dau?1:0):D.ky.indexOf(k), het=t?t>=D.hienTai:S.k<=0, f=n=>()=>{ if(t) S.thang=dich(t,n); else S.k-=n; S.ngay=null; S.them=60; ve(); };
-  return el('div',{class:'dauM g',style:'justify-content:flex-start;gap:6px;margin:0'},el('button',{class:'nut tron','aria-label':'Kỳ trước',disabled:i<=0,onclick:f(-1)},ic('lui')),el('h2',{style:'min-width:9.500em;text-align:center',chu:tenKy(k),'aria-live':'polite'}),el('button',{class:'nut tron','aria-label':'Kỳ sau',disabled:het,onclick:f(1)},ic('toi'))); }
+function chonKy(){ const k=kySo(), t=S.thang, dau=dauTien().slice(0,7), i=t?(t>dau?1:0):viTri(cacKy(),k), het=t?t>=D.hienTai:S.k<=0, f=n=>()=>{ if(t) S.thang=dich(t,n); else S.k-=n; S.ngay=null; S.them=60; ve(); };
+  return el('div',{class:'dauM g ky',style:'gap:6px;margin:0'},el('button',{class:'nut tron','aria-label':'Kỳ trước',disabled:i<=0,onclick:f(-1)},ic('lui')),el('h2',{style:'min-width:9.500em;text-align:center',chu:tenKy(k),'aria-live':'polite'}),el('button',{class:'nut tron','aria-label':'Kỳ sau',disabled:het,onclick:f(1)},ic('toi'))); }
 function mach(e,f){
   const h=$('mach'), hien=(x,y)=>{ h.replaceChildren(...f().map(t=>el('div',{chu:t}))); h.hidden=false; const r=h.getBoundingClientRect(); h.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x-r.width/2))+'px'; h.style.top=Math.max(8,y-r.height-14)+'px'; }, an=()=>h.hidden=true;
   e.addEventListener('pointermove',v=>hien(v.clientX,v.clientY)); e.addEventListener('pointerleave',an); e.addEventListener('blur',an);
@@ -168,11 +172,11 @@ function hangGd(g,coNgay){
     el('span',{class:'s so'+(g.loai==='thu'?' vao':''),chu:(g.loai==='thu'?'+':'')+so(g.tien)}));
 }
 function theoNgay(xs,n=S.them){ const o=el('div',{class:'dsG'+(S.chon?' chonT':'')}); let ngay=''; const b=boQua();
-  xs.slice(0,n).forEach(g=>{ const d=g.t.slice(0,10); if(d!==ngay){ ngay=d; const c=xs.reduce((s,x)=>s+(x.t.startsWith(d)&&x.loai==='chi'&&!b.has(x.nhom)?x.tien:0),0); o.append(el('div',{class:'ngayT'},el('span',{chu:d===D.nay?'Hôm nay':d===cong(D.nay,-1)?'Hôm qua':ngayDai(d)}),el('span',{class:'so',chu:c?so(c):''}))); } o.append(hangGd(g)); });
+  xs.slice(0,n).forEach(g=>{ const d=g.t.slice(0,10); if(d!==ngay){ ngay=d; const cong1=l=>xs.reduce((s,x)=>s+(x.t.startsWith(d)&&x.loai===l&&!b.has(x.nhom)?x.tien:0),0), c=cong1('chi'), v=cong1('thu'); o.append(el('div',{class:'ngayT'},el('span',{chu:d===D.nay?'Hôm nay':d===cong(D.nay,-1)?'Hôm qua':ngayDai(d)}),el('span',{class:'so'},v?el('span',{class:'vaoN',chu:'+'+so(v)}):'',c?el('span',{chu:so(c)}):''))); } o.append(hangGd(g)); });
   if(xs.length>n) o.append(el('button',{class:'nut',style:'margin-top:16px',chu:`Xem thêm ${xs.length-n} khoản`,onclick:()=>{ S.them+=200; ve(); }})); return o; }
 const thanh = (p,mau,vach) => { const v=el('span',{class:'v'}), i=el('i',{style:(mau?'--m:'+mau+';':'')+'width:'+Math.max(0,Math.min(100,p*100))+'%'}); i.hidden=!(p>0); v.append(i); if(vach!=null) v.append(el('b',{style:`left:calc(${Math.min(1,vach)*100}% - 2px)`})); return v; };
 const dongM = (t,p) => el('span',{class:'tren'},el('span',{chu:t}),el('span',{class:'so',chu:p}));
-const xemNhom = ten => di('gd',{k:S.k,nhom:ten,xem:'ds'}), xemNguon = id => di('gd',{nguon:id,xem:'ds'});
+const xemNhom = ten => di('gd',{k:S.k,kieu:TR==='hom'?'luong':S.kieu,thang:TR==='hom'?null:S.thang,nhom:ten,xem:'ds'}), xemNguon = id => di('gd',{nguon:id,xem:'ds'});
 
 /* ---------- Hôm nay ---------- */
 function tHom(){
@@ -197,7 +201,7 @@ function heroHom(){
   }
   const ds=trong(k.tu,k.den), chi=tongCua(ds,'chi'), cho=D.coPin&&D.coSoDu;
   o.append(el('div',{class:'dan',chu:theoThang(k)?'Đã tiêu trong tháng này':'Đã tiêu từ '+ngayGon(k.tu)}),soTo(chi),el('div',{class:'dan'},soSanh(0)));
-  if(!cho) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:D.coPin?'Nhập số dư tài khoản':'Đặt mã PIN',onclick:()=>D.coPin?suaSoDu():moDatPin()}),el('span',{class:'phu',style:'max-width:34em',chu:D.coPin?'Để web tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.':'Đặt xong, web mới được hiện số dư và tính bạn còn tiêu được bao nhiêu mỗi ngày.'})));
+  if(!cho) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:D.coPin?'Nhập số dư tài khoản':'Đặt mã PIN',onclick:()=>D.coPin?suaSoDu():moDatPin()}),el('span',{class:'phu',style:'max-width:34em',chu:D.coPin?'Để tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.':'Đặt xong mới được hiện số dư và tính bạn còn tiêu được bao nhiêu mỗi ngày.'})));
   return o;
 }
 function soSanh(i){ const k=kySo(i), t=kyTruoc(i), c=khoangChi(k.tu,k.den); if(!t) return 'Chưa đủ số liệu để so với kỳ trước.'; const a=tongCua(t.ds,'chi'), l=c-a, e=el('span',{},(t.nay?'Cùng lúc này kỳ trước tiêu ':'Kỳ trước tiêu ')); e.append(el('span',{class:'so',chu:so(a)}),l?', kỳ này '+(l>0?'nhiều hơn ':'ít hơn '):', bằng nhau',l?el('b',{class:'so'+(l>0?' vg':''),chu:so(Math.abs(l))}):'','.'); return e; }
@@ -229,7 +233,7 @@ function canhBao(){
     ...D.lech.map(x=>h(`Có thể sót khoản ${x.loai} ${so(x.tien)}, trong khoảng ${lucGon(x.tu)} đến ${lucGon(x.den)}.`,lk('Ghi vào',()=>themGd({lech:x.id,loai:x.loai,tien:String(x.tien),t:x.den})),lk('Bỏ qua',()=>lamNhanh('boLech','Đã bỏ qua',x.id)))),
     ...D.goi.filter(g=>g.biTru).map(g=>h(`${g.ten} đã hủy nhưng vẫn bị trừ ${so(g.biTru.tien)} ngày ${ngayGon(g.biTru.ngay)}.`,...link(g))),
     ...D.goi.filter(g=>g.chay&&g.con<=(g.chuKy==='nam'?14:3)&&!(coToi&&g.ngayToi<=kySo(0).den)).map(g=>h(`${g.ten} sẽ trừ ${giaGoi(g.tien,g.te)} ${g.con?'sau '+g.con+' ngày, vào '+ngayGon(g.ngayToi):'hôm nay'}.`,...link(g))),
-    ...(D.saiMa&&D.saiMa.n>=5?[h(`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}.`,lk('Xem',()=>{ S.moC='Bảo mật'; di('cai'); }))]:[])];
+    ...(D.saiMa&&D.saiMa.n>=5?[h(`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}.`,lk('Xem',()=>{ S.moC='Bảo mật'; di('cai'); }),lk('Đã biết',()=>lamNhanh('daXemSai','Đã xóa cảnh báo')))]:[])];
 }
 function mCan(){
   const xs=canXep(), cb=canhBao(), dau=dauM('Cần bạn xem');
@@ -255,12 +259,12 @@ function tGd(){
   const co=theoNhom(ca,'chi').map(x=>x.ten), khac=[...new Set(ca.map(g=>g.nhom))].filter(n=>!co.includes(n)), can=ca.filter(g=>g.nhom===CHUA).length;
   if(S.nhom&&!co.includes(S.nhom)&&!khac.includes(S.nhom)) khac.unshift(S.nhom);
   const ng=[...new Set(ca.map(g=>g.nguon))].filter(n=>n&&tenNguon(n)), nh=[...new Set(ca.flatMap(g=>g.nhan))];
-  const xs=moiTruoc(ca.filter(g=>(!S.nhom||g.nhom===S.nhom)&&(!S.nguon||g.nguon===S.nguon)&&(!S.nhan||g.nhan.includes(S.nhan)))), chi=tongCua(xs,'chi'), thu=tongCua(xs,'thu'), loc=S.nhom||S.nguon||S.nhan, bo=xs.filter(g=>b.has(g.nhom)).reduce((s,g)=>s+g.tien,0);
-  const dau=el('div',{style:'display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between'},S.xem==='thang'?'':chonKy(),doan([['ds','Danh sách'],['lich','Lịch'],['noi','Nơi chi'],['thang','Tháng']],S.xem,g=>{ S.xem=g; S.chon=null; if(g==='thang') S.thang=null; ve(); },'Cách xem'));
+  const goc=moiTruoc(ca.filter(g=>(!S.nhom||g.nhom===S.nhom)&&(!S.nguon||g.nguon===S.nguon)&&(!S.nhan||g.nhan.includes(S.nhan)))), xs=S.loai&&S.xem==='ds'?goc.filter(g=>g.loai===S.loai&&(!b.has(g.nhom)||S.nhom)):goc, chi=tongCua(goc,'chi'), thu=tongCua(goc,'thu'), loc=S.nhom||S.nguon||S.nhan, bo=xs.filter(g=>b.has(g.nhom)).reduce((s,g)=>s+g.tien,0);
+  const dau=el('div',{style:'display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between'},S.xem==='thang'?'':chonKy(),doan([['ds','Danh sách'],['lich','Lịch'],['noi','Nơi'],['thang','Tháng']],S.xem,g=>{ S.xem=g; S.chon=null; if(g==='thang') S.thang=null; ve(); },'Cách xem'));
   if(S.xem==='thang') return S.bang?[lk('Quay lại từng tháng',()=>{ S.bang=false; ve(); }),bangThang()]:[el('div',{class:'hep'},dau),tungThang()];
-  const tom=el('div',{style:'margin:20px 0 20px'},soTo(chi||!bo?chi:bo,'vua'),el('div',{class:'dauM g',style:'margin:0'},phu([loc?'Đã tiêu cho '+(S.nhom||(S.nguon?tenNguon(S.nguon):'#'+S.nhan)):'Đã tiêu',thu?'nhận '+gon(thu):''].filter(Boolean).join(', ')),S.chon?lk('Thôi chọn',()=>{ S.chon=null; ve(); }):lk(loc?'Đổi lọc':'Lọc',()=>loc1())));
+  const tom=el('div',{style:'margin:20px 0 20px'},!chi&&!thu&&bo?soTo(bo,'vua'):el('div',{class:'haiSo'},...[['chi','Đã tiêu',chi],['thu','Đã nhận',thu]].map(([l,t,v])=>el('button',{'aria-pressed':String(S.loai===l&&S.xem==='ds'),'aria-label':t+' '+so(v)+', chạm để chỉ xem các khoản này',onclick:()=>{ S.loai=S.loai===l&&S.xem==='ds'?null:l; S.xem='ds'; S.them=60; S.chon=null; ve(); }},el('span',{class:'phu',chu:t}),el('b',{class:'so'+(l==='thu'&&v?' vaoN':''),chu:(l==='thu'&&v?'+':'')+so(v)})))),el('div',{class:'dauM g',style:'margin:6px 0 0'},phu(loc?'Đang lọc: '+(S.nhom||(S.nguon?tenNguon(S.nguon):'#'+S.nhan)):S.loai&&S.xem==='ds'?'Chỉ hiện khoản '+(S.loai==='thu'?'nhận':'chi')+'. Chạm lại để bỏ.':thu>=chi?'Còn lại '+so(thu-chi):'Tiêu hơn nhận '+so(chi-thu)),S.chon?lk('Thôi chọn',()=>{ S.chon=null; ve(); }):lk(loc?'Đổi lọc':'Lọc',()=>loc1())));
   const loc1=()=>{ const o=(nhan,gt,ds,f)=>{ const e=el('select',{class:'nhapo'},el('option',{value:'',chu:'Tất cả'}),...ds.map(([g,t])=>el('option',{value:g,chu:t}))); e.value=gt||''; e.onchange=()=>{ f(e.value||null); S.them=60; ve(); }; return el('label',{class:'ten'},nhan,e); };
-    hop(el('h2',{chu:'Lọc giao dịch'}),o('Nhóm',S.nhom,[...co,...khac].map(n=>[n,n]),v=>S.nhom=v),ng.length?o('Trả từ',S.nguon,ng.map(n=>[n,tenNguon(n)]),v=>S.nguon=v):'',nh.length?o('Nhãn',S.nhan,nh.map(n=>[n,'#'+n]),v=>S.nhan=v):'',S.xem==='ds'?lk('Chọn nhiều khoản để đổi nhóm hoặc gắn nhãn',()=>{ dongHop(); S.chon=new Set(); ve(); }):'',el('div',{class:'doi'},el('button',{class:'nut',chu:'Bỏ lọc',onclick:()=>{ Object.assign(S,{nhom:null,nguon:null,nhan:null}); dongHop(); ve(); }}),el('button',{class:'nut sang',chu:'Xem',onclick:dongHop}))); };
+    hop(el('h2',{chu:'Lọc giao dịch'}),o('Nhóm',S.nhom,[...co,...khac].map(n=>[n,n]),v=>S.nhom=v),ng.length?o('Trả từ',S.nguon,ng.map(n=>[n,tenNguon(n)]),v=>S.nguon=v):'',nh.length?o('Nhãn',S.nhan,nh.map(n=>[n,'#'+n]),v=>S.nhan=v):'',S.xem==='ds'?lk('Chọn nhiều khoản để đổi nhóm hoặc gắn nhãn',()=>{ dongHop(); S.chon=new Set(); ve(); }):'',el('div',{class:'doi'},el('button',{class:'nut',chu:'Bỏ lọc',onclick:()=>{ Object.assign(S,{loai:null,nhom:null,nguon:null,nhan:null}); dongHop(); ve(); }}),el('button',{class:'nut sang',chu:'Xem',onclick:dongHop}))); };
   const hangL=can&&!loc?el('button',{class:'lk vg',chu:can+' khoản cần xếp nhóm',onclick:()=>{ S.nhom=CHUA; ve(); }}):'';
   const than=S.xem==='lich'?lich(k,xs):S.xem==='noi'?noiChi(xs):el('div',{},xs.length?theoNgay(xs):el('div',{class:'trong',chu:D.giaoDich.length?'Không có giao dịch nào phù hợp.':'Chưa có giao dịch. Mở Cài đặt, mục Kết nối iPhone để bắt đầu.'}),S.chon?thanhChon(xs):'');
   return S.xem==='lich'?[dau,tom,hangL,than]:[el('div',{class:'hep'},dau,tom,hangL,than)];
@@ -273,7 +277,7 @@ function tungThang(){
   const dong=(ten,v,f,c='')=>el(f?'button':'div',{class:'dongT '+c,onclick:f},el('span',{chu:ten}),el('span',{class:'so'+(v<0?' vg':''),chu:(v<0?'−':'')+so(Math.abs(v))}));
   return el('div',{class:'hep'},el('div',{class:'cotT',role:'group','aria-label':'Chọn tháng'},...ms.map((m,i)=>el('button',{'aria-pressed':String(m===x),'aria-label':`Tháng ${+m.slice(5)}: ${so(tong[i])}`,onclick:()=>{ S.thangX=m; ve(); }},el('i',{style:`height:${Math.max(4,tong[i]/max*76)}%`}),'T'+(+m.slice(5))))),
     el('div',{class:'dan',chu:`Tháng ${+x.slice(5)} đã tiêu`}),soTo(chi,'vua'),x===t0.slice(0,7)&&+t0.slice(8,10)>3?phu('Chỉ có số liệu từ '+ngayGon(t0)+'.'):'',
-    el('div',{style:'margin-top:18px'},...nhom.map(n=>dong(n.ten,n.t,()=>di('gd',{xem:'ds',thang:x,nhom:n.ten}))),el('div',{class:'ngat'}),dong('Đã nhận',thu),dong('Còn lại',thu-chi)),
+    el('div',{style:'margin-top:18px'},...nhom.map(n=>dong(n.ten,n.t,()=>di('gd',{xem:'ds',thang:x,nhom:n.ten})))),el('div',{style:'margin-top:30px'},dauM('Đã nhận',el('b',{class:'so'+(thu?' vaoN':''),chu:(thu?'+':'')+so(thu)})),...(thu?theoNhom(ds,'thu').map(n=>dong(n.ten,n.t,()=>di('gd',{xem:'ds',thang:x,nhom:n.ten,loai:'thu'}))):[phu('Chưa có khoản nhận nào trong tháng này.')]),el('div',{class:'ngat'}),dong('Còn lại',thu-chi)),
     ms.length>1?el('div',{style:'margin-top:14px'},lk('So sánh các tháng trong một bảng',()=>{ S.bang=true; ve(); })):'');
 }
 /* Bảng nhóm chi theo từng tháng, tháng mới nhất đứng đầu. Chạm một ô để xem đúng các khoản đó. */
@@ -288,7 +292,7 @@ function bangThang(){
   return el('div',{},el('div',{class:'bangT'},el('table',{},
       el('thead',{},el('tr',{},el('th',{scope:'col',chu:'Nhóm'}),...ms.map(m=>el('th',{scope:'col'},el('button',{chu:'T'+(+m.slice(5))+(nam?'/'+m.slice(2,4):''),'aria-label':'Xem tháng '+(+m.slice(5))+'/'+m.slice(0,4),onclick:()=>toi(m)}))))),
       el('tbody',{},hang('Tổng tiêu',o.map(x=>o1(x.chi,x.m)),'tongT'),...nhom.map(n=>hang(el('span',{class:'tenT'},cham(n),el('span',{chu:n})),o.map(x=>o1(x.n[n]||0,x.m,n)))),
-        hang('Đã nhận',o.map(x=>el('td',{class:'so',chu:x.thu?tien(x.thu):'–'})),'duoiT'),hang('Còn lại',o.map(x=>{ const l=x.thu-x.chi; return el('td',{class:'so'+(l<0?' vg':''),chu:(l<0?'−':'')+tien(Math.abs(l))}); }))))),
+        hang('Đã nhận',o.map(x=>el('td',{},x.thu?el('button',{class:'so vaoN','aria-label':`Đã nhận, tháng ${+x.m.slice(5)}: ${so(x.thu)}`,chu:tien(x.thu),onclick:()=>di('gd',{xem:'ds',thang:x.m,loai:'thu'})}):el('span',{class:'phu',chu:'–'}))),'duoiT'),hang('Còn lại',o.map(x=>{ const l=x.thu-x.chi; return el('td',{class:'so'+(l<0?' vg':''),chu:(l<0?'−':'')+tien(Math.abs(l))}); }))))),
     phu([`Tháng ${+ms[0].slice(5)} tính tới hôm nay`,ms.at(-1)===dau.slice(0,7)&&+dau.slice(8,10)>3?`tháng ${+dau.slice(5,7)} chỉ có số liệu từ ${ngayGon(dau)}`:''].filter(Boolean).join(', ')+'. Chạm một ô để xem các khoản.',{style:'margin-top:14px'}));
 }
 function thanhChon(xs){
@@ -304,26 +308,26 @@ const tachNhan = v => v.split(',').map(x=>x.replace(/^\s*#/,'').trim()).filter(B
 const oNhan = () => ({k:'nhan',nhan:'Nhãn, cách nhau bằng dấu phẩy',ph:'Ví dụ: Đà Lạt, làm video',dai:120,san:tatNhan()});
 function lich(k,xs){
   const o=el('div',{class:'lich'},...['T2','T3','T4','T5','T6','T7','CN'].map(t=>el('span',{chu:t}))), ngay=[]; for(let n=k.tu;n<=k.den;n=cong(n,1)) ngay.push(n);
-  const b=boQua(), c={}, luong=new Set(); xs.forEach(g=>{ const n=g.t.slice(0,10); if(g.loai==='chi'&&!b.has(g.nhom)) c[n]=(c[n]||0)+g.tien; if(g.nhom==='Lương') luong.add(n); });
+  const b=boQua(), c={}, vao={}, luong=new Set(); xs.forEach(g=>{ const n=g.t.slice(0,10); if(!b.has(g.nhom)){ const q=g.loai==='chi'?c:vao; q[n]=(q[n]||0)+g.tien; } if(g.nhom==='Lương') luong.add(n); });
   const v=Object.values(c).sort((x,y)=>x-y), q=p=>v[Math.min(v.length-1,Math.floor(v.length*p))]||0, muc=t=>!t?-1:t>q(.9)?4:t>q(.7)?3:t>q(.4)?2:t>q(.15)?1:0, toi={}; sapToi(k.den).forEach(x=>(toi[x.ngay]??=[]).push(x));
   if(!S.ngay||S.ngay<k.tu||S.ngay>k.den) S.ngay=D.nay>=k.tu&&D.nay<=k.den?D.nay:v.length?Object.keys(c).sort().at(-1):k.tu;
   if(thu7(k.tu)) o.append(el('div',{style:'grid-column:span '+thu7(k.tu)}));
   ngay.forEach(n=>{ const t=c[n]||0, m=muc(t), sau=n>D.nay, x=toi[n];
-    o.append(el('button',{class:'o2 '+(sau?'toi':luong.has(n)?'luong':m<0?'khong':'m'+m)+(n===D.nay?' nay':''),'aria-pressed':String(S.ngay===n),'aria-label':`${ngayDai(n)}: ${sau?(x?x.map(y=>y.ten).join(', '):'chưa tới'):so(t)}`,onclick:()=>{ S.ngay=n; ve(); }},el('span',{class:'n',chu:n===k.tu||n.slice(8)==='01'?ngayGon(n):+n.slice(8)}),el('b',{class:'so',chu:sau?(x?(x.length>1?x.length+' khoản':x[0].ten):''):t?gon(t):luong.has(n)?'Lương':''}))); });
+    o.append(el('button',{class:'o2 '+(sau?'toi':luong.has(n)?'luong':m<0?'khong':'m'+m)+(n===D.nay?' nay':''),'aria-pressed':String(S.ngay===n),'aria-label':`${ngayDai(n)}: ${sau?(x?x.map(y=>y.ten).join(', '):'chưa tới'):so(t)+(vao[n]?', nhận '+so(vao[n]):'')}`,onclick:()=>{ S.ngay=n; ve(); }},el('span',{class:'n',chu:n===k.tu||n.slice(8)==='01'?ngayGon(n):+n.slice(8)}),el('b',{class:'so',chu:sau?(x?(x.length>1?x.length+' khoản':x[0].ten):''):t?gon(t):''}),vao[n]&&!sau?el('b',{class:'so vaoL',chu:'+'+gon(vao[n])}):'')); });
   const cua=moiTruoc(xs.filter(g=>g.t.startsWith(S.ngay))), hen=S.ngay>=D.nay?(toi[S.ngay]||[]):[];
-  return el('div',{class:'lich2',style:'margin-top:26px'},el('div',{},o,phu('Càng sáng là tiêu càng nhiều. Vàng là ngày có lương.',{style:'margin-top:14px'})),
-    el('div',{},dauM(ngayDai(S.ngay),el('b',{class:'so',chu:c[S.ngay]?so(c[S.ngay]):''})),...hen.map(hangToi),...cua.map(g=>hangGd(g)),!hen.length&&!cua.length?el('div',{class:'trong',chu:S.ngay>D.nay?'Chưa có khoản nào hẹn ngày này.':'Không có giao dịch.'}):''));
+  return el('div',{class:'lich2',style:'margin-top:26px'},el('div',{},o,phu('Càng sáng là tiêu càng nhiều. Số có dấu + là tiền nhận. Vàng là ngày có lương.',{style:'margin-top:14px'})),
+    el('div',{},dauM(ngayDai(S.ngay),el('b',{class:'so'},vao[S.ngay]?el('span',{class:'vaoN',chu:'+'+so(vao[S.ngay])}):'',c[S.ngay]?el('span',{chu:so(c[S.ngay])}):'')),...hen.map(hangToi),...cua.map(g=>hangGd(g)),!hen.length&&!cua.length?el('div',{class:'trong',chu:S.ngay>D.nay?'Chưa có khoản nào hẹn ngày này.':'Không có giao dịch.'}):''));
 }
-function gomNoi(xs){ const b=boQua(), g={}; xs.forEach(x=>{ if(x.loai!=='chi'||b.has(x.nhom)) return; const k=khoaNoi(x), o=g[k]??={k,ten:tenNoi(x),t:0,n:0,nh:{}}; o.t+=x.tien; o.n++; o.nh[x.nhom]=(o.nh[x.nhom]||0)+x.tien; }); return Object.values(g).map(o=>({...o,nhom:Object.entries(o.nh).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>b.t-a.t); }
-function hangNoi(o,max){ return el('button',{class:'h',onclick:()=>di('noi',{noi:o.k,k:S.k})},oIc(o.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:o.ten}),thanh(o.t/max,mauN(o.nhom)),el('span',{class:'phu',chu:o.n+' lần'})),el('span',{class:'s so',chu:so(o.t)})); }
-function noiChi(xs){ const ds=gomNoi(xs); return el('div',{style:'margin-top:18px'},...(ds.length?ds.slice(0,S.them).map(o=>hangNoi(o,ds[0].t)):[el('div',{class:'trong',chu:'Chưa có khoản chi nào.'})]),ds.length>S.them?el('button',{class:'nut',style:'margin-top:16px',chu:`Xem thêm ${ds.length-S.them} nơi`,onclick:()=>{ S.them+=200; ve(); }}):''); }
+function gomNoi(xs,loai='chi'){ const b=boQua(), g={}; xs.forEach(x=>{ if(x.loai!==loai||b.has(x.nhom)) return; const k=khoaNoi(x), o=g[k]??={k,ten:tenNoi(x),t:0,n:0,nh:{}}; o.t+=x.tien; o.n++; o.nh[x.nhom]=(o.nh[x.nhom]||0)+x.tien; }); return Object.values(g).map(o=>({...o,nhom:Object.entries(o.nh).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>b.t-a.t); }
+function hangNoi(o,max,vao){ return el('button',{class:'h',onclick:()=>di('noi',{noi:o.k,k:S.k,kieu:S.kieu})},oIc(o.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:o.ten}),thanh(o.t/max,mauN(o.nhom)),el('span',{class:'phu',chu:o.n+' lần'})),el('span',{class:'s so'+(vao?' vao':''),chu:(vao?'+':'')+so(o.t)})); }
+function noiChi(xs){ const ds=gomNoi(xs), vao=gomNoi(xs,'thu'); return el('div',{style:'margin-top:26px'},vao.length?el('section',{style:'margin-bottom:34px'},dauM('Nhận từ đâu'),...vao.slice(0,S.them).map(o=>hangNoi(o,vao[0].t,true))):'',dauM('Chi ở đâu'),...(ds.length?ds.slice(0,S.them).map(o=>hangNoi(o,ds[0].t)):[el('div',{class:'trong',chu:'Chưa có khoản chi nào.'})]),ds.length>S.them?el('button',{class:'nut',style:'margin-top:16px',chu:`Xem thêm ${ds.length-S.them} nơi`,onclick:()=>{ S.them+=200; ve(); }}):''); }
 function tNoi(){
   const xs=moiTruoc(D.giaoDich.filter(g=>S.noi!=null&&khoaNoi(g)===S.noi)); if(!xs.length){ TR='gd'; veDau(); return tGd(); }
-  const g=xs[0], chi=xs.filter(x=>x.loai==='chi'), tong=chi.reduce((s,x)=>s+x.tien,0), nhan=xs.reduce((s,x)=>s+(x.loai==='thu'?x.tien:0),0), ks=D.ky.slice(-6).map(k=>({ten:tenKy(k),nhan:ngayGon(k.tu),chi:chi.reduce((s,x)=>s+(x.t>=k.tu&&x.t<=k.den+'T99'?x.tien:0),0)})), ds=chi.length?chi:xs;
-  return [lk('Quay lại',()=>di('gd',{xem:'noi',k:S.k})),el('div',{style:'display:flex;gap:16px;align-items:center;margin:14px 0 18px'},oIc(g.nhom),el('h2',{style:'overflow-wrap:anywhere',chu:tenNoi(g)})),
+  const g=xs[0], chi=xs.filter(x=>x.loai==='chi'), tong=chi.reduce((s,x)=>s+x.tien,0), nhan=xs.reduce((s,x)=>s+(x.loai==='thu'?x.tien:0),0), ks=cacKy().slice(-6).map(k=>({ten:tenKy(k),nhan:theoThang(k)?'T'+(+k.tu.slice(5,7)):ngayGon(k.tu),chi:chi.reduce((s,x)=>s+(x.t>=k.tu&&x.t<=k.den+'T99'?x.tien:0),0)})), ds=chi.length?chi:xs;
+  return [lk('Quay lại',()=>di('gd',{xem:'noi',k:S.k,kieu:S.kieu})),el('div',{style:'display:flex;gap:16px;align-items:center;margin:14px 0 18px'},oIc(g.nhom),el('h2',{style:'overflow-wrap:anywhere',chu:tenNoi(g)})),
     el('div',{class:'dan',chu:chi.length?'Tổng đã tiêu ở đây':'Tổng đã nhận từ đây'}),soTo(chi.length?tong:nhan,'vua'),phu(`${ds.length} lần từ ${ngayGon(ds.at(-1).t)}/${ds.at(-1).t.slice(0,4)}, trung bình ${tron((chi.length?tong:nhan)/ds.length)}`+(chi.length&&nhan?`, nhận lại ${so(nhan)}`:'')+'.'),
     el('div',{class:'hang',style:'margin-top:18px'},el('button',{class:'nut sang',chu:'Luôn xếp vào…',onclick:()=>suaLuat({chu:chuLuat(g),loai:g.loai,nhom:g.nhom===CHUA?'':g.nhom},true)}),el('button',{class:'nut',chu:`Đổi nhóm cả ${ds.length} khoản`,onclick:()=>doiNhieu(ds)})),
-    el('div',{class:'hai'},khoi(dauM('Các lần giao dịch'),...xs.slice(0,S.them).map(x=>hangGd(x,true)),xs.length>S.them?lk('Xem thêm',()=>{ S.them+=200; ve(); }):''),khoi(dauM('Theo từng kỳ'),chi.length?cot(ks,[['chi','Chi']],Math.min(460,rong())):phu('Chưa có khoản chi.')))];
+    el('div',{class:'hai'},khoi(dauM('Các lần giao dịch'),...xs.slice(0,S.them).map(x=>hangGd(x,true)),xs.length>S.them?lk('Xem thêm',()=>{ S.them+=200; ve(); }):''),khoi(dauM(xemThang()?'Theo từng tháng':'Theo từng kỳ'),chi.length?cot(ks,[['chi','Chi']],Math.min(460,rong())):phu('Chưa có khoản chi.')))];
 }
 /* ---------- Biểu đồ cột ---------- */
 function cot(xs,loai,W){
@@ -340,11 +344,12 @@ const chuGiai = () => el('div',{class:'cg phu'},...[['thu','Nhận'],['chi','Ti�
 /* ---------- Dòng tiền ---------- */
 function tDt(){
   const k=kySo(), ds=trong(k.tu,k.den), thu=tongCua(ds,'thu'), chi=tongCua(ds,'chi'), l=thu-chi, t=kyTruoc();
-  const ra=[chonKy(),el('div',{style:'margin-top:22px'},el('div',{class:'dan',chu:l>=0?'Nhận nhiều hơn tiêu':'Tiêu nhiều hơn nhận'}),soTo(Math.abs(l),'vua'),el('div',{class:'dan'},'Nhận ',el('span',{class:'so',chu:so(thu)}),', tiêu ',el('span',{class:'so',chu:so(chi)}),'.')),thu||chi?dongTien(ds,thu,chi):el('div',{class:'trong',chu:'Kỳ này chưa có giao dịch.'})];
+  const K=theoThang(k)?'tháng':'kỳ', doiKieu=g=>{ const ks0=kySo(), giua=ks0.den>D.nay?D.nay:cong(ks0.tu,14); S.kieu=g==='luong'?g:null; S.thang=null; const ks=cacKy(), j=ks.findIndex(x=>x.tu<=giua&&x.den>=giua); S.k=j<0?0:ks.length-1-j; ve(); };
+  const ra=[el('div',{style:'display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between'},chonKy(),D.cai.ky==='thang'?'':doan([['thang','Theo tháng'],['luong',D.cai.ky==='luong'?'Theo kỳ lương':'Theo kỳ']],S.kieu==='luong'?'luong':'thang',doiKieu,'Cách chia thời gian')),el('div',{style:'margin-top:22px'},el('div',{class:'dan',chu:l>=0?'Nhận nhiều hơn tiêu':'Tiêu nhiều hơn nhận'}),soTo(Math.abs(l),'vua'),el('div',{class:'dan'},'Nhận ',el('span',{class:'so',chu:so(thu)}),', tiêu ',el('span',{class:'so',chu:so(chi)}),'.')),thu||chi?dongTien(ds,thu,chi):el('div',{class:'trong',chu:(K==='tháng'?'Tháng này':'Kỳ này')+' chưa có giao dịch.'})];
   const a=Object.fromEntries(theoNhom(ds,'chi').map(x=>[x.ten,x.t])), b=t?Object.fromEntries(theoNhom(t.ds,'chi').map(x=>[x.ten,x.t])):{}, doi=t?[...new Set([...Object.keys(a),...Object.keys(b)])].map(n=>({n,a:a[n]||0,b:b[n]||0})).filter(x=>x.a!==x.b).sort((x,y)=>Math.abs(y.a-y.b)-Math.abs(x.a-x.b)):[], max=Math.max(1,...doi.flatMap(x=>[x.a,x.b]));
-  const kys=D.ky.slice(-6).map(x=>{ const d=trong(x.tu,x.den); return {ten:tenKy(x),nhan:theoThang(x)?'T'+(+x.tu.slice(5,7)):ngayGon(x.tu),thu:tongCua(d,'thu'),chi:tongCua(d,'chi'),nay:x===k}; });
-  ra.push(el('div',{class:'hai'},khoi(dauM('Thay đổi so với kỳ trước'),t?phu(t.nay?`Mỗi bên tính ${cach(k.tu,D.nay)+1} ngày đầu kỳ. Vạch đứng là kỳ trước.`:'Vạch đứng là kỳ trước.'):phu('Cần đủ một kỳ trước đó để so sánh.'),...doi.slice(0,5).map(x=>el('button',{class:'muc',onclick:()=>xemNhom(x.n)},dongM(x.n,so(x.a)),thanh(x.a/max,mauN(x.n),x.b/max),el('span',{class:'phu so',chu:(x.a>x.b?'nhiều hơn ':'ít hơn ')+so(Math.abs(x.a-x.b))})))),
-    khoi(el('div',{class:'dauM'},el('h2',{chu:theoThang(k)?'Các tháng gần đây':'Các kỳ gần đây'}),chuGiai()),cot(kys,[['thu','Nhận'],['chi','Tiêu']],Math.min(540,rong())),phu(D.ky.length>1&&!theoThang(k)?'Nhãn dưới cột là ngày bắt đầu kỳ.':''))));
+  const kys=cacKy().slice(-6).map(x=>{ const d=trong(x.tu,x.den); return {ten:tenKy(x),nhan:theoThang(x)?'T'+(+x.tu.slice(5,7)):ngayGon(x.tu),thu:tongCua(d,'thu'),chi:tongCua(d,'chi'),nay:x.tu===k.tu}; });
+  ra.push(el('div',{class:'hai'},khoi(dauM(`Thay đổi so với ${K} trước`),t?phu(t.nay?`Mỗi bên tính ${cach(k.tu,D.nay)+1} ngày đầu ${K}. Vạch đứng là ${K} trước.`:`Vạch đứng là ${K} trước.`):phu(`Cần đủ một ${K} trước đó để so sánh.`),...doi.slice(0,5).map(x=>el('button',{class:'muc',onclick:()=>xemNhom(x.n)},dongM(x.n,so(x.a)),thanh(x.a/max,mauN(x.n),x.b/max),el('span',{class:'phu so',chu:(x.a>x.b?'nhiều hơn ':'ít hơn ')+so(Math.abs(x.a-x.b))})))),
+    khoi(el('div',{class:'dauM'},el('h2',{chu:theoThang(k)?'Các tháng gần đây':'Các kỳ gần đây'}),chuGiai()),cot(kys,[['thu','Nhận'],['chi','Tiêu']],Math.min(540,rong())),phu(kys.length>1&&!theoThang(k)?'Nhãn dưới cột là ngày bắt đầu kỳ.':''))));
   return ra;
 }
 function dongTien(ds,thu,chi){
@@ -356,7 +361,7 @@ function dongTien(ds,thu,chi){
   if(xs.length>nh) xs=[...xs.slice(0,nh-1),{n:`${xs.length-nh+1} nhóm khác`,t:xs.slice(nh-1).reduce((s,x)=>s+x.t,0),m:'var(--c9)'}];
   if(thu>chi) xs.push({n:'Còn lại',t:thu-chi,m:'var(--vang)'});
   const tong=Math.max(thu,chi), k=cao/tong, hs=xs.map(x=>Math.max(dt?32:36,x.t*k+8)), dau=hs.map((_,i)=>hs.slice(0,i).reduce((a,b)=>a+b,0)), hv=vao.map(x=>Math.max(dt?6:46,x.t*k)), cv=hv.reduce((a,b)=>a+b,0)+14*(vao.length-1), H=Math.max(hs.reduce((a,b)=>a+b,0),cv)+4;
-  const s=sv('svg',{class:'bd dong',viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':'Tiền đi từ đâu tới đâu trong kỳ','style':'margin-top:26px'}); let y=(H-cv)/2; const q=vao.map((v,i)=>{ const t=v.t*k, o={y:y+(hv[i]-t)/2,c:t,v,t}; o.y0=o.y; y+=hv[i]+14; return o; }); let qi=0;
+  const s=sv('svg',{class:'bd dong',viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':'Tiền đi từ đâu tới đâu','style':'margin-top:26px'}); let y=(H-cv)/2; const q=vao.map((v,i)=>{ const t=v.t*k, o={y:y+(hv[i]-t)/2,c:t,v,t}; o.y0=o.y; y+=hv[i]+14; return o; }); let qi=0;
   const f=dt?13:16, nut=(o,ten)=>{ const g=sv('g',{tabindex:0,role:'button','aria-label':`${ten}: ${so(o.t)}`}); if(o.f){ g.addEventListener('click',o.f); g.addEventListener('keydown',e=>{ if(e.key==='Enter') o.f(); }); } mach(g,()=>[ten,so(o.t),Math.round(o.t/tong*100)+'%']); return g; };
   xs.forEach((x,i)=>{ const g=nut(x,x.n), h=x.t*k, y1=dau[i]+hs[i]/2-h/2, cy=dau[i]+hs[i]/2+f*.35; let yy=y1, can=h;
     while(can>.01&&qi<q.length){ const a=q[qi], t=Math.min(can,a.c), mx=(X0+bw+X1)/2; g.append(sv('path',{style:'fill:'+x.m,d:`M${X0+bw} ${a.y}C${mx} ${a.y} ${mx} ${yy} ${X1} ${yy}V${yy+t}C${mx} ${yy+t} ${mx} ${a.y+t} ${X0+bw} ${a.y+t}Z`})); a.y+=t; a.c-=t; yy+=t; can-=t; if(a.c<.01) qi++; }
@@ -462,7 +467,7 @@ function tCai(){
     cum('Nhóm','Màu, hình và từ khóa tự xếp',el('div',{class:'hang'},...nhom('chi')),phu('Khoản thu'),el('div',{class:'hang'},...nhom('thu')),phu('Không tính vào thu chi'),el('div',{class:'hang'},...nhom('bo_qua')),el('div',{},el('button',{class:'chip vien',chu:'Thêm nhóm',onclick:()=>suaNhom()}))),
     cum('Luật tự xếp',D.luat.length?D.luat.length+' luật':'Chưa có luật nào',el('div',{},el('button',{class:'chip vien',chu:'Thêm luật',onclick:()=>suaLuat()})),...(D.luat.length?D.luat.map(l=>el('button',{class:'h'+(l.bat?'':' tat'),onclick:()=>suaLuat(l)},oIc(l.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:(l.chu?'Có chữ “'+l.chu+'”':'Mọi khoản '+l.loai)+(l.tu||l.den?(l.chu?', ':' ')+(l.tu&&l.den?'từ '+so(l.tu)+' đến '+so(l.den):l.tu?'từ '+so(l.tu):'tới '+so(l.den)):'')}),phu('Xếp vào '+l.nhom+(l.nhan.length?', nhãn '+l.nhan.map(n=>'#'+n).join(' '):'')+(l.bat?'':', đang tắt'))))):[el('div',{class:'trong',chu:'Chưa có luật nào. Ví dụ: nơi có chữ “circle k” thì vào Siêu thị & tiện lợi.'})])),
     cum('Bảo mật',D.coPin?'Đã có mã PIN':'Chưa có mã PIN',el('div',{class:'hang'},el('button',{class:'chip',chu:D.coPin?'Đổi mã PIN':'Đặt mã PIN',onclick:()=>moDatPin()}),D.coPin?el('button',{class:'chip',chu:'Khóa ngay',onclick:khoaMan}):'',LA_APP?'':el('button',{class:'chip',chu:'Đổi mã bí mật',onclick:moDoiKhoa})),bat('Ẩn số tiền trong thông báo iPhone',D.anBao,v=>lamNhanh('anTienThongBao',v?'Thông báo iPhone sẽ không hiện số tiền':'Thông báo iPhone sẽ hiện số tiền',v),'Bật nếu bạn không muốn người khác đọc được trên màn hình khóa.'),
-      phu(D.saiMa?`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}. Nếu không phải bạn, hãy đổi mã bí mật.`:'Chưa có lần nào gửi sai mã bí mật.'),phu('Dữ liệu chỉ nằm trong Google Sheet của bạn. Trang không gọi ra nơi nào khác và không lưu giao dịch trong trình duyệt.')),
+      phu(D.saiMa?`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}. Nếu không phải bạn, hãy đổi mã bí mật.`:'Chưa có lần nào gửi sai mã bí mật.'),D.saiApp?phu(`Có ${D.saiApp.n} lần ghép máy sai mã hoặc máy lạ gọi vào, gần nhất ${lucGon(D.saiApp.t)}. Tất cả đã bị chặn.`):'',phu('Dữ liệu chỉ nằm trong Google Sheet của bạn. Trang không gọi ra nơi nào khác và không lưu giao dịch trong trình duyệt.')),
     LA_APP?'':cum('App trên điện thoại và máy tính',D.may.length?D.may.length+' máy đã ghép':'Chưa ghép máy nào',...mucApp()),
     LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu')];
 }
@@ -629,7 +634,7 @@ function mo(g){
     nn,tay?el('div',{class:'doi'},el('label',{class:'ten'},'Số tiền',soT),el('label',{class:'ten'},'Lúc',luc)):'',el('label',{class:'ten'},'Ghi chú',ghi),el('div',{style:'display:grid;gap:9px'},el('label',{class:'ten'},'Nhãn, cách nhau bằng dấu phẩy',nhan),san.length?el('div',{class:'hang'},...san.map(t=>el('button',{type:'button',class:'chip',chu:'#'+t,onclick:e=>{ const c=tachNhan(nhan.value); if(!c.includes(t)) c.push(t); nhan.value=c.join(', '); e.currentTarget.remove(); }}))):''),
     g.chung?(g.nhom===CHUA?phu('Thông báo không cho biết cửa hàng hay mục đích, nên lựa chọn này chỉ áp dụng cho khoản này. Lần sau ghi rõ khi chuyển, ví dụ “an trua”, để tự xếp nhóm.'):''):el('label',{class:'nho'},nho,el('span',{chu:'Nhớ nhóm này cho các giao dịch cùng nội dung'})),
     loi,el('div',{class:'doi nutluu'},el('button',{class:'nut',chu:'Hủy',onclick:dongHop}),luu),
-    el('div',{style:'display:flex;flex-wrap:wrap;gap:4px 22px;justify-content:center'},noi>1?lk(`Xem ${noi} lần ở nơi này`,()=>{ dongHop(); di('noi',{noi:khoaNoi(g),k:S.k}); }):'',g.goc?lk('Gộp lại thành một khoản',async e=>{ if(await lamHop(e.currentTarget,loi,()=>lam('gopLai',g.goc),'Đang gộp…')){ dongHop(); bao('Đã gộp lại'); } }):lk('Chia khoản này',()=>chia(g)),
+    el('div',{style:'display:flex;flex-wrap:wrap;gap:4px 22px;justify-content:center'},noi>1?lk(`Xem ${noi} lần ở nơi này`,()=>{ dongHop(); di('noi',{noi:khoaNoi(g),k:S.k,kieu:TR==='hom'?null:S.kieu}); }):'',g.goc?lk('Gộp lại thành một khoản',async e=>{ if(await lamHop(e.currentTarget,loi,()=>lam('gopLai',g.goc),'Đang gộp…')){ dongHop(); bao('Đã gộp lại'); } }):lk('Chia khoản này',()=>chia(g)),
       g.goc?'':lk('Xóa',async e=>{ if(await lamHop(e.currentTarget,loi,()=>lam('xoaGiaoDich',g.id),'Đang xóa…')){ dongHop(); bao('Đã xóa giao dịch','Hoàn tác',()=>lamNhanh('khoiPhuc','Đã khôi phục',g.id)); } },'do')));
 }
 function chia(g){
