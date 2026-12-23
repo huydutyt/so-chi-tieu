@@ -2,7 +2,7 @@
 <html lang="vi" data-nen="toi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://gmail.googleapis.com https://forms.googleapis.com https://oauth2.googleapis.com; frame-src 'self' https://accounts.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
@@ -19,12 +19,18 @@
 </head>
 <body>
 <form id="ghep" hidden autocomplete="off"><h1>Sổ chi tiêu</h1>
+<div id="ghepDau" hidden><p>Ghi chi tiêu, tự xếp nhóm, biết mỗi ngày còn tiêu được bao nhiêu.</p>
+<button type="button" class="nut sang" id="ghepMoi">Bắt đầu</button><button type="button" class="nut" id="ghepGg">Đăng nhập Google</button>
+<p class="phu">Sổ nằm trên máy của bạn. Đăng nhập Google để tự sao lưu, hoặc để lấy lại sổ đã có.</p>
+<div><button type="button" class="lk" id="ghepCo">Tôi có mã ghép máy</button></div></div>
+<div id="ghepCho" hidden><p id="ghepChoT" role="status"></p><div class="xuong" aria-hidden="true"><i></i><i></i></div></div>
+<div id="ghepMk" hidden><p>Bản sao lưu này được khóa bằng mật khẩu bạn đã đặt.</p><label class="ten" for="ghepMkO">Mật khẩu bản sao lưu<input id="ghepMkO" class="nhapo" type="password" autocomplete="current-password"></label><button class="nut sang">Mở</button></div>
 <div id="ghepCai" hidden><p>Còn hai bước là xong.</p>
 <ol><li>Bấm <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M7 11H5v9h14v-9h-2"/></svg> <b>Chia sẻ</b>, chọn <b>Thêm vào Màn hình chính</b>. Không thấy thì bấm nút ba chấm trước.</li><li>Mở <b>Sổ chi tiêu</b> từ màn hình chính là dùng được.</li></ol>
-<p class="phu">App có hỏi mã thì bấm Chép mã ở đây, rồi bấm Dán mã trong app.</p>
+<p class="phu" id="ghepCaiMa">App có hỏi mã thì bấm Chép mã ở đây, rồi bấm Dán mã trong app.</p>
 <div class="doi"><button type="button" class="nut" id="ghepChep">Chép mã</button><button type="button" class="nut" id="ghepLuon">Dùng ngay ở đây</button></div></div>
-<div id="ghepNgoai" hidden><p>Trang đang mở bên trong một app khác nên chưa ghép được.</p><ol><li>Bấm nút ba chấm ở góc màn hình.</li><li>Chọn <b>Mở bằng trình duyệt</b>, Safari hoặc Chrome đều được.</li></ol><div class="doi"><button type="button" class="nut" id="ghepChep2">Chép link</button></div></div>
-<div id="ghepNhap"><p>Ghép máy này một lần để bắt đầu.</p>
+<div id="ghepNgoai" hidden><p>Trang đang mở bên trong một app khác nên chưa dùng được.</p><ol><li>Bấm nút ba chấm ở góc màn hình.</li><li>Chọn <b>Mở bằng trình duyệt</b>, Safari hoặc Chrome đều được.</li></ol><div class="doi"><button type="button" class="nut" id="ghepChep2">Chép link</button></div></div>
+<div id="ghepNhap" hidden><p>Ghép máy này một lần để bắt đầu.</p>
 <p id="ghepMh" hidden>Bạn đang mở trong trình duyệt. Hãy bấm Chia sẻ, chọn Thêm vào Màn hình chính, rồi mở app từ biểu tượng và ghép ở đó.</p>
 <ol><li>Cách nhanh nhất: mở camera, quét mã QR trên trang web Sổ chi tiêu.</li><li>Đã có mã hoặc link mời thì dán vào ô dưới.</li></ol>
 <label class="ten" for="ghepMa">Mã hoặc link mời<input id="ghepMa" class="nhapo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SCT1…"></label>

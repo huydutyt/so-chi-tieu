@@ -1,0 +1,1 @@
+if(parent!==window) parent.postMessage({sct:location.hash},location.origin); else location.replace('./');
