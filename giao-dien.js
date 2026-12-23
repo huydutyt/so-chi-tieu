@@ -1067,7 +1067,7 @@ function moiDung(){
    Người dùng chọn ngân hàng, app xếp các cách nối theo mức dễ, mỗi cách có hướng dẫn từng bước (nội dung nằm trong app/huongdan.json). */
 const NH_RI = [...NH_AN,['timo','Timo','Timo'],['cake','Cake','Cake']];
 let NT={m:'',b:0}, ntBan=false, ntTb=null; try{ NT={...NT,...JSON.parse(localStorage.getItem('nt-b')||'{}')}; }catch(e){}
-const ntDi = (m,b=0) => { NT={hop:['an','ios','sms'].includes(m)&&b>0?m:NT.hop,m,b}; ntTb=null; luuNho('nt-b',NT); if(TR==='nt'){ ve(); cuon(0); } else di('nt'); };
+const ntDi = (m,b=0) => { NT={hop:['an','ios','sms'].includes(m)&&b>0?m:NT.hop,m,b,v:0}; ntTb=null; luuNho('nt-b',NT); if(TR==='nt'){ ve(); cuon(0); } else di('nt'); };
 const CACH = () => ri().HD.cach, cachCo = id => id!=='ios'||!!TAT, nhChon = () => NH_RI.filter(x=>NH.has(x[0])).map(x=>x[2]);
 const phuNh = (c,ten) => c.ngan[0]==='*'?ten:ten.filter(x=>c.ngan.includes(x));
 /* Cách nào đang chạy trên sổ này. */
@@ -1084,7 +1084,7 @@ function chonNh(){
   const ten=nhChon();
   return khungN(el('div',{},phu('Bước 1 trên 2'),el('h2',{style:'margin-top:2px',chu:'Bạn dùng ngân hàng nào?'})),phu('Chọn hết các nơi bạn hay dùng. App sẽ xếp cách nối dễ nhất lên đầu.'),
     el('div',{class:'hang',role:'group','aria-label':'Ngân hàng và ví'},...NH_RI.map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(NH.has(x[0])),chu:x[2],onclick:()=>{ NH.has(x[0])?NH.delete(x[0]):NH.add(x[0]); luuNho('nh',[...NH]); ve(); }}))),
-    el('div',{},el('button',{class:'nut sang',disabled:!ten.length,chu:'Tiếp tục',onclick:()=>ntDi('cach')})),chanN(lk('Ngân hàng của tôi không có ở đây',()=>ntDi('cach')),el('a',{class:'lk',href:'huong-dan.html',target:'_blank',rel:'noopener',chu:'Xem hết các cách'})));
+    el('div',{},el('button',{class:'nut sang',disabled:!ten.length,chu:'Tiếp tục',onclick:()=>ntDi('cach')})),chanN(lk('Ngân hàng của tôi không có ở đây',()=>ntDi('cach')),lk('Xem hết các cách',()=>{ NH.clear(); luuNho('nh',[]); ntDi('cach'); })));
 }
 /* Xếp các cách theo số ngân hàng phủ được, rồi theo mức dễ trên máy này. */
 function xepCach(ten){
@@ -1093,7 +1093,7 @@ function xepCach(ten){
 }
 function chonCach(){
   const ten=nhChon(), t=ri().tt, ds=xepCach(ten), tuDong=ds.filter(x=>!x.c.tay), nhat=tuDong.find(x=>!dangNoi(x.c.id,t)), dung=x=>x.phu.length&&x.phu.length<ten.length?'Dùng cho '+x.phu.join(', '):x.c.ngan[0]==='*'||!ten.length?x.c.may:'Dùng cho '+x.phu.join(', ');
-  const daPhu=new Set(tuDong.filter(x=>x.c.id!=='sms').flatMap(x=>x.phu)), chua=ten.filter(x=>!daPhu.has(x)), dong=(x,i)=>{ const h=hangV(x.c.ic,x.c.ten,dung(x)+(x.c.tay?'':', '+x.c.buoc.filter(b=>!b.chi||ten.includes(b.chi)).length+' bước'),()=>ntDi(x.c.id,-1),!i); if(dangNoi(x.c.id,t)) h.insertBefore(el('span',{class:'phu',style:'flex:none',chu:'Đang dùng'}),h.lastChild); return h; };
+  const daPhu=new Set(tuDong.filter(x=>x.c.id!=='sms').flatMap(x=>x.phu)), chua=ten.filter(x=>!daPhu.has(x)), dong=(x,i)=>{ const h=hangV(x.c.ic,x.c.ten,dung(x)+(x.c.tay?'':', '+x.c.buoc.filter(b=>!b.chi||ten.includes(b.chi)).length+(x.c.buoc[0].viec?' phần':' bước')),()=>ntDi(x.c.id,-1),!i); if(dangNoi(x.c.id,t)) h.insertBefore(el('span',{class:'phu',style:'flex:none',chu:'Đang dùng'}),h.lastChild); return h; };
   return khungN(el('div',{},phu('Bước 2 trên 2'),el('h2',{style:'margin-top:2px',chu:'Chọn cách nối'})),
     nhat?el('div',{class:'viec doc',style:'margin:0'},el('div',{},el('span',{class:'phu',style:'color:var(--xanh)',chu:'Nên dùng'}),el('b',{chu:nhat.c.ten}),phu(nhat.c.gon),phu(dung(nhat)+'.',{style:'margin-top:8px'})),el('button',{class:'nut sang',chu:'Làm theo hướng dẫn',onclick:()=>ntDi(nhat.c.id,-1)})):'',
     chua.length?phu(`${chua.join(', ')} chưa có cách tự động dễ dàng trên máy này${KM==='an'||!TAT?'':'. iPhone 11 trở lên thì cập nhật iOS 27 là đọc được thông báo'}. Bạn nhập sao kê mỗi tuần hoặc mỗi tháng, app tự bỏ khoản trùng.`):'',
@@ -1115,13 +1115,47 @@ function buocCach(c){
   const ten=nhChon(), bs=c.buoc.filter(b=>!b.chi||ten.includes(b.chi)), k=Math.min(NT.b,bs.length-1), b=bs[k], cuoi=k===bs.length-1, qua=()=>cuoi?ntDi(''):ntDi(c.id,k+1), v=b.nut&&b.nut.viec?viecN(b.nut.viec,b.nut.chu,qua):null, xong=v&&v.xong;
   const nut=v?(v.xong||el('button',{class:'nut sang',disabled:ntBan,chu:ntBan?'Đang làm…':v.chu,onclick:async()=>{ if(ntBan) return; ntBan=true; ve(); try{ await v.lam(); }catch(e){ if(e.ma!=='GG') bao(e.message); } ntBan=false; if(TR==='nt') ve(); }})):b.nut?el('a',{class:'nut sang',href:b.nut.di,target:/^https/.test(b.nut.di)?'_blank':null,rel:'noopener noreferrer',chu:b.nut.chu}):'';
   const chiMot=v&&!xong&&['sepay_tao','hop','thu'].includes(b.nut.viec), tay=v&&['saoke','dan'].includes(b.nut.viec);
-  return khungN(el('div',{},phu(bs.length>1?`${c.ten}, bước ${k+1} trên ${bs.length}`:c.ten),bs.length>1?el('div',{class:'tienB','aria-hidden':'true'},...bs.map((_,i)=>el('i',{class:i<=k?'co':null}))):'',el('h2',{style:'margin-top:14px',chu:b.ten})),
-    b.mo?el('p',{chu:b.mo}):'',b.lam.length?el('ol',{class:'lamN'},...b.lam.map(x=>el('li',{},el('span',{},...chuNut(x))))):'',b.hinh?hinhNut(b.hinh):'',b.chuY?el('div',{class:'chuYN'},ic('bao'),el('span',{chu:b.chuY})):'',
+  return khungN(el('div',{},phu(bs.length>1?`${c.ten}, ${b.viec?'phần':'bước'} ${k+1} trên ${bs.length}`:c.ten),bs.length>1?el('div',{class:'tienB','aria-hidden':'true'},...bs.map((_,i)=>el('i',{class:i<=k?'co':null}))):'',el('h2',{style:'margin-top:14px',chu:b.ten})),
+    b.mo?el('p',{chu:b.mo}):'',b.viec?viecTung(b,qua,cuoi):'',b.viec?'':b.lam.length?el('ol',{class:'lamN'},...b.lam.map(x=>el('li',{},el('span',{},...chuNut(x))))):'',b.hinh?hinhNut(b.hinh):'',b.chuY?el('div',{class:'chuYN'},ic('bao'),el('span',{chu:b.chuY})):'',
     nut?el('div',{},nut):'',ntTb&&b.nut&&ntTb.viec===b.nut.viec?ntTb.o:'',
-    tay?'':el('div',{class:'hang'},k?el('button',{class:'nut',chu:'Bước trước',onclick:()=>ntDi(c.id,k-1)}):'',chiMot?'':el('button',{class:'nut'+(xong||!nut?' sang':''),chu:cuoi?'Xong':xong||!nut?'Bước tiếp':'Làm xong rồi, bước tiếp',onclick:qua})),
+    tay||b.viec?'':el('div',{class:'hang'},k?el('button',{class:'nut',chu:'Bước trước',onclick:()=>ntDi(c.id,k-1)}):'',chiMot?'':el('button',{class:'nut'+(xong||!nut?' sang':''),chu:cuoi?'Xong':xong||!nut?'Bước tiếp':'Làm xong rồi, bước tiếp',onclick:qua})),
     b.loi?el('section',{class:'loiN'},el('h3',{chu:'Gặp trục trặc?'}),...b.loi.map(([h,d])=>el('details',{},el('summary',{chu:h}),el('p',{class:'phu'},...chuNut(d))))):'',
-    chanN(lk('Chọn cách khác',()=>ntDi('cach')),tay&&k?lk('Bước trước',()=>ntDi(c.id,k-1)):''));
+    chanN(lk('Chọn cách khác',()=>ntDi('cach')),(tay||b.viec)&&k?lk(b.viec?'Về phần trước':'Bước trước',()=>ntDi(c.id,k-1)):'',b.viec&&!cuoi?lk('Bỏ qua phần này',()=>ntDi(c.id,k+1)):''));
 }
+/* Hướng dẫn từng việc một: chỉ việc đang làm mở ra, kèm hình màn hình sẽ gặp. Việc xong thu lại, bấm vào để xem lại. */
+const goN = s => String(s).replace('{mail}',ri().tt.mail||'Gmail của bạn');
+function viecTung(b,qua,cuoi){
+  const n=b.viec.length, i=Math.min(NT.v||0,n-1), den=v=>{ NT={...NT,v}; ntTb=null; luuNho('nt-b',NT); ve(); const o=document.querySelector('.vtN .nay'); if(o) o.scrollIntoView({block:'start'}); };
+  return el('ol',{class:'vtN'},...b.viec.map((x,j)=>{
+    const so=el('span',{class:'soV'},j<i?ic('xong'):String(j+1));
+    if(j!==i) return el('li',{class:j<i?'roi':null},el('button',{type:'button','aria-label':`Việc ${j+1}: ${x.t}${j<i?', đã xong':''}`,onclick:()=>den(j)},so,el('span',{chu:x.t})));
+    const v=x.nut&&x.nut.viec?viecN(x.nut.viec,x.nut.chu,qua):null, xong=v&&v.xong, het=j===n-1, tiep=()=>het?qua():den(j+1), chiMot=v&&!xong&&x.nut.viec==='sepay_tao', coTb=ntTb&&x.nut&&ntTb.viec===x.nut.viec;
+    const nut=v?(xong||el('button',{class:'nut'+(coTb?'':' sang'),disabled:ntBan,chu:ntBan?'Đang làm…':v.chu,onclick:async()=>{ if(ntBan) return; ntBan=true; ve(); try{ await v.lam(); }catch(e){ if(e.ma!=='GG') bao(e.message); } ntBan=false; if(TR==='nt') ve(); }})):x.nut?el('a',{class:'nut sang',href:x.nut.di,target:'_blank',rel:'noopener noreferrer',chu:x.nut.chu}):'';
+    return el('li',{class:'nay','aria-current':'step'},el('div',{class:'dauVt'},so,el('b',{chu:x.t})),el('p',{},...chuNut(x.l)),x.h?manN(x.h,x.t):'',x.p?el('div',{class:'chuYN'},ic('bao'),el('span',{chu:goN(x.p)})):'',
+      nut?el('div',{},nut):'',coTb?ntTb.o:'',chiMot?'':el('button',{class:'nut'+(!nut||xong||coTb?' sang':''),chu:het?(cuoi?'Hoàn tất':'Xong phần này'):'Xong, việc tiếp theo',onclick:tiep}));
+  }));
+}
+/* Vẽ lại màn hình người dùng sẽ gặp. Chỗ cần bấm có viền vàng (số 9: chỉ cần nhìn, không bấm); nhiều chỗ thì đánh số theo thứ tự, ngón tay chỉ chỗ bấm cuối cùng. */
+const TAY='M8 1.8c1.2 0 2 .9 2 2V9l5.6 1.2c1.4.3 2.3 1.5 2.1 2.9l-.6 4.4c-.2 1.6-1.5 2.7-3.1 2.7H9.7c-1 0-2-.5-2.6-1.3L3.2 13.800c-.6-.8-.4-1.900.3-2.500.7-.5 1.6-.5 2.2.1l.3.3V3.800c0-1.100.8-2 2-2z';
+function manN(h,ten){
+  let nhieu=0; const dem=x=>{ if(!Array.isArray(x)) return; const t=dichN(x); if(t&&t<9) nhieu=Math.max(nhieu,t); x.forEach(dem); }; h.o.forEach(dem);
+  const boc=(t,o)=>{ if(!t) return o; o.classList.add('dichN'); if(t===9) return o; if(nhieu>1) o.append(el('i',{class:'thuN',chu:String(t)})); if(t===nhieu) o.append(sv('svg',{class:'tayN',viewBox:'0 0 20 22'},sv('path',{d:TAY}))); return o; };
+  const cham1=on=>el('i',{class:'chN'+(on?' co':'')}), tich1=on=>el('i',{class:'tiN'+(on?' co':'')},on?ic('xong'):'');
+  const ve1=x=>{ const [k,a,b,c]=x, t=dichN(x); switch(k){
+    case 'tieu': return el('b',{class:'tdN',chu:a}); case 'chu': return el('span',{chu:a}); case 'nhan': return el('b',{chu:a}); case 'chuL': return el('span',{class:'lkN',chu:a}); case 'duong': return el('hr');
+    case 'o': return el('span',{class:'truN'},el('small',{chu:a}),el('span',{chu:b})); case 'xo': return boc(t,el('span',{class:'truN xoN'},el('span',{chu:goN(a)}),ic('xuong')));
+    case 'nut': return boc(t,el('span',{class:'ntN',chu:a})); case 'vien': return boc(t,el('span',{class:'ntN vien'},c?el('i',{class:'gN',chu:c}):'',el('span',{chu:a}))); case 'mo': return el('span',{class:'ntN moN'},el('s',{chu:a}));
+    case 'tich': return boc(t,el('span',{class:'dgN'},tich1(b),el('span',{chu:a}))); case 'radio': return boc(t,el('span',{class:'dgN'},cham1(b),el('span',{chu:a}))); case 'gat': return boc(t,el('span',{class:'dgN'},el('i',{class:'gaN'+(b?' co':'')}),el('span',{chu:a})));
+    case 'dong': return boc(t,el('span',{class:'dgN teN'},el('i',{class:'gN'+(a==='B'?' bang':''),chu:a==='B'?'':a}),el('span',{},el('b',{chu:goN(b)}),c?el('small',{chu:c}):'')));
+    case 'gd': return boc(t,el('span',{class:'dgN teN'},el('span',{chu:a}),el('b',{class:b[0]==='-'?'ra':'vao',chu:b}))); case 'cap': return el('span',{class:'dgN cap'},el('span',{chu:a}),el('b',{chu:b}));
+    case 'the': return boc(t,el('span',{class:'thN'},el('b',{chu:a}),el('span',{chu:b}))); case 'otp': return boc(t,el('span',{class:'otN'},...'123456'.split('').map(s=>el('i',{chu:s}))));
+    case 'thanh': return el('span',{class:'taN'},...a.map((s,i)=>i===b?boc(t,el('span',{class:'co',chu:s})):el('span',{chu:s}))); case 'luoi': return el('span',{class:'luN'},...x.slice(1).map(y=>boc(y[1],el('span',{class:'thN'},el('b',{chu:y[0]})))));
+    case 'buoc': return el('span',{class:'buN'},...[1,2,3,4].map(i=>el('i',{class:i<=a?'co':null,chu:String(i)}))); case 'nhac': return el('span',{class:'dgN teN'},el('b',{chu:a}),boc(t,el('span',{class:'ntN',chu:b})));
+    default: return el('span',{class:'hhN '+k+'N'},...x.slice(1).map(ve1)); } };
+  return el('div',{class:'manN',role:'img','aria-label':'Hình minh họa: '+ten},el('div',{class:'urN'},/\./.test(h.url)?ic('khoa'):'',el('span',{chu:h.url})),el('div',{class:'thanN'},...h.o.map(ve1)));
+}
+/* Số thứ tự của chỗ cần bấm trong một mảnh hình, 0 là không phải bấm. */
+const dichN = x => ({nut:x[2],vien:x[2],xo:x[2],tich:x[3],radio:x[3],gat:x[3],dong:x[4],gd:x[3],the:x[3],otp:x[2],thanh:x[3],nhac:x[3]})[x[0]]||(typeof x[1]==='number'&&x.length===2&&x[0]!=='buoc'?x[1]:0);
 /* Việc app tự làm trong từng bước. xong: đã làm rồi thì hiện kết quả thay cho nút. */
 function viecN(viec,chu,qua){
   const r=ri(), t=r.tt, tb=o=>{ ntTb={viec,o}; }, lay=async()=>{ await r.dongBo({nem:true}); await tai(true); };
