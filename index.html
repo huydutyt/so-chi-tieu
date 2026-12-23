@@ -18,11 +18,18 @@
 <link rel="stylesheet" href="giao-dien.css">
 </head>
 <body>
-<form id="ghep" hidden autocomplete="off"><h1>Sổ chi tiêu</h1><p>Ghép máy này một lần để bắt đầu.</p>
+<form id="ghep" hidden autocomplete="off"><h1>Sổ chi tiêu</h1>
+<div id="ghepCai" hidden><p>Đưa app ra màn hình chính để bắt đầu.</p>
+<ol><li>Bấm nút <b>Chia sẻ</b> <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M7 11H5v9h14v-9h-2"/></svg> của trình duyệt. Không thấy thì bấm nút ba chấm trước.</li><li>Chọn <b>Thêm vào Màn hình chính</b>, rồi bấm <b>Thêm</b>.</li><li>Mở <b>Sổ chi tiêu</b> từ biểu tượng mới. App tự ghép vào sổ của bạn.</li></ol>
+<p class="phu">Nếu app vẫn hỏi mã, quay lại đây chép mã rồi bấm Dán mã trong app.</p>
+<div class="doi"><button type="button" class="nut" id="ghepChep">Chép mã</button><button type="button" class="nut" id="ghepLuon">Dùng ngay ở đây</button></div></div>
+<div id="ghepNgoai" hidden><p>Trang đang mở bên trong một app khác nên chưa ghép được.</p><ol><li>Bấm nút ba chấm ở góc màn hình.</li><li>Chọn <b>Mở bằng trình duyệt</b>, Safari hoặc Chrome đều được.</li></ol><div class="doi"><button type="button" class="nut" id="ghepChep2">Chép link</button></div></div>
+<div id="ghepNhap"><p>Ghép máy này một lần để bắt đầu.</p>
 <p id="ghepMh" hidden>Bạn đang mở trong trình duyệt. Hãy bấm Chia sẻ, chọn Thêm vào Màn hình chính, rồi mở app từ biểu tượng và ghép ở đó.</p>
-<ol><li>Trên chính máy này, mở trang web Sổ chi tiêu.</li><li>Vào Cài đặt, mục App trên điện thoại và máy tính, bấm Ghép máy mới rồi Chép mã.</li><li>Quay lại đây và dán mã.</li></ol>
-<label class="ten" for="ghepMa">Mã ghép<input id="ghepMa" class="nhapo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SCT1…"></label>
-<div class="loi" id="ghepLoi" role="alert"></div><div class="doi"><button type="button" class="nut" id="ghepDan">Dán mã</button><button class="nut sang" id="ghepNut">Kết nối</button></div></form>
+<ol><li>Cách nhanh nhất: mở camera, quét mã QR trên trang web Sổ chi tiêu.</li><li>Đã có mã hoặc link mời thì dán vào ô dưới.</li></ol>
+<label class="ten" for="ghepMa">Mã hoặc link mời<input id="ghepMa" class="nhapo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SCT1…"></label>
+<div class="doi"><button type="button" class="nut" id="ghepDan">Dán mã</button><button class="nut sang" id="ghepNut">Kết nối</button></div></div>
+<div class="loi" id="ghepLoi" role="alert"></div></form>
 <form id="man" hidden autocomplete="off"><h2>Sổ chi tiêu</h2><button type="button" class="nut sang" id="manMat" hidden>Mở bằng Face ID</button><label class="phu" for="pin" id="manNhan">Nhập mã PIN 6 số</label><input id="pin" class="kin" inputmode="numeric" maxlength="6" autocomplete="off"><div class="loi" id="manLoi" role="alert"></div><button class="nut sang" id="manMo">Mở</button></form>
 <div id="app">
 <header id="dau"><div class="b"><span class="hieu" id="hieu">Sổ chi tiêu</span><nav class="muc-chinh" id="dhT" aria-label="Các trang"></nav><span class="phai" id="nutT"></span></div></header>

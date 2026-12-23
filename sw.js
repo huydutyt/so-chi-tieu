@@ -1,5 +1,5 @@
 /* Chỉ giữ khung app (mã, chữ, hình) để mở nhanh. Số liệu không bao giờ đi qua đây. */
-const BAN = 'sct-6c4ab9f420', TEP = ["./", "giao-dien.css", "giao-dien.js", "ket-noi.js", "manifest.webmanifest", "icon-192.png", "icon-180.png", "chu-latin-500.woff2", "chu-latin-700.woff2", "chu-latin-800.woff2", "chu-vietnamese-500.woff2", "chu-vietnamese-700.woff2", "chu-vietnamese-800.woff2"];
+const BAN = 'sct-730256b3f4', TEP = ["./", "giao-dien.css", "giao-dien.js", "ket-noi.js", "manifest.webmanifest", "icon-192.png", "icon-180.png", "chu-latin-500.woff2", "chu-latin-700.woff2", "chu-latin-800.woff2", "chu-vietnamese-500.woff2", "chu-vietnamese-700.woff2", "chu-vietnamese-800.woff2"];
 self.addEventListener('install', e => e.waitUntil(caches.open(BAN).then(c => c.addAll(TEP.map(t => new Request(t, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const ds = await caches.keys();

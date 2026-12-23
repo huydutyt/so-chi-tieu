@@ -1,8 +1,9 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '16.1, ngày 23/12';
+const PHIEN_BAN = '17, ngày 23/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
+const TAT = ''; // Link iCloud của phím tắt dùng chung, không chứa mã của ai.
 const APP_URL = 'https://huydutyt.github.io/so-chi-tieu/';
 const LY_DO = {'ghi nhớ':'Xếp theo lựa chọn trước của bạn','từ khóa':'Xếp theo nội dung chuyển khoản','cửa hàng':'Nhận ra tên cửa hàng','hóa đơn Grab':'Khớp với hóa đơn Grab trong Gmail','tự chọn':'Bạn đã tự chọn nhóm','nhập tay':'Bạn nhập tay','giữa tài khoản':'Chuyển giữa hai tài khoản của bạn, không tính là thu chi','luật':'Xếp theo luật bạn đặt'};
 let CHE=false;
@@ -30,6 +31,7 @@ function sv(tag,o={},...con){ const e=document.createElementNS('http://www.w3.or
 const N = {
  tim:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', mat:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', nham:'<path d="M3 3l18 18M10 5.300A9 9 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6.500 7A17 17 0 0 0 2 12s4 7 10 7a9 9 0 0 0 4.500-1.200"/>',
  cong:'<path d="M12 5v14M5 12h14"/>', nha:'<path d="M4 11 12 4l8 7v9H4z"/>', ds:'<path d="M5 7h14M5 12h14M5 17h9"/>', kh:'<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/>', them:'<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+ nguoi:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 2.500-6.500 6.500-6.500s6.500 2.500 6.500 6.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14c2 .9 3 3 3 6"/>',
  lui:'<path d="M15 5l-7 7 7 7"/>', toi:'<path d="M9 5l7 7-7 7"/>', len:'<path d="M5 15l7-7 7 7"/>', xuong:'<path d="M5 9l7 7 7-7"/>', bo:'<path d="M6 6l12 12M18 6 6 18"/>', tai:'<path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/>', xong:'<path d="M5 13l5 5 9-11"/>',
  chinh:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>', dong:'<path d="M4 6c8 0 8 5 16 5M4 18c8 0 8-5 16-5"/>', the:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/>', bc:'<path d="M5 20V11M12 20V4M19 20v-6"/>',
  tron:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', vi:'<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7a2 2 0 0 1 2-2h10v2"/><path d="M16 13.500h.01"/>', lich:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', doi:'<path d="M4 9h14l-4-4M20 15H6l4 4"/>', bao:'<path d="M12 4 3 19h18zM12 10v4M12 16.500h.01"/>', du:'<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>', nhin:'<path d="M12 6v6l4 2M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4"/>'
@@ -152,18 +154,18 @@ function sapToi(den){
 /* ---------- Khung trang ---------- */
 let TR='hom', S={k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,them:60,chon:null,thang:null,ngayT:null,bang:false,kieu:null,loai:null};
 const TRANG=[['hom','Hôm nay','nha'],['gd','Giao dịch','ds'],['ct','Chi tiêu','tron'],['kh','Ngân sách','kh'],['vi','Ví','vi'],['gt','Sắp trả','lich']];
-const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi',dt:'Chi tiêu',bc:'Chi tiêu',nl:'Chi tiêu',db:'Dự báo'}, THUOC={noi:'gd',dt:'ct',bc:'ct',nl:'ct',db:'gt'};
+const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi',dt:'Chi tiêu',bc:'Chi tiêu',nl:'Chi tiêu',db:'Dự báo',nha:'Cả nhà',nt:'Nối thông báo'}, THUOC={noi:'gd',dt:'ct',bc:'ct',nl:'ct',db:'gt'};
 function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{kieu:null,loai:null,nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); cuon(0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
 try{ google.script.history.setChangeHandler(e=>{ if(D) di(e.location.hash||'hom',{},true); }); }catch(e){}
 function veDau(){
   const nut=([t,ten])=>el('button',{'aria-current':(THUOC[TR]||TR)===t?'page':null,chu:ten,onclick:()=>di(t)}), d=['hom','gd','noi','kh'];
-  $('dhT').replaceChildren(...TRANG.map(nut)); $('hieu').textContent=TR==='hom'?'Sổ chi tiêu':TEN_TR[TR];
+  $('dhT').replaceChildren(...TRANG.map(nut),...(coNha()?[nut(['nha','Cả nhà'])]:[])); $('hieu').textContent=TR==='hom'?'Sổ chi tiêu':TEN_TR[TR];
   const tron=(i,ten,f,c='')=>el('button',{class:'nut tron '+c,'aria-label':ten,title:ten,onclick:f},ic(i));
   $('nutT').replaceChildren(el('button',{class:'nut',title:'Tìm (phím /)','aria-label':'Tìm',onclick:()=>D&&moTim()},ic('tim'),el('span',{class:'chuN',chu:'Tìm'})),tron(CHE?'nham':'mat',CHE?'Hiện số tiền':'Ẩn số tiền',()=>{ if(!D) return; CHE=!CHE; veDau(); ve(); }),tron('chinh','Cài đặt',()=>di('cai'),'them'),el('button',{class:'nut sang them','aria-label':'Thêm giao dịch',onclick:()=>D&&themGd()},ic('cong'),el('span',{class:'chuN',chu:'Thêm'})));
   const t2=(t,ten,i,on)=>el('button',{'aria-current':on?'page':null,onclick:()=>di(t)},ic(i),ten);
   $('duoi').replaceChildren(t2('hom','Hôm nay','nha',TR==='hom'),t2('gd','Giao dịch','ds',TR==='gd'||TR==='noi'),el('button',{class:'cong','aria-label':'Thêm giao dịch',onclick:()=>D&&themGd()},ic('cong')),t2('kh','Ngân sách','kh',TR==='kh'),t2('khac','Mục khác','them',!d.includes(TR)));
 }
-function ve(){ if(!D) return; const y=cuon(); $('mach').hidden=true; $('trang').replaceChildren(...{hom:tHom,gd:tGd,ct:tCt,dt:tDt,nl:tNl,kh:tKh,vi:tVi,gt:tGt,db:tDb,bc:tBc,cai:tCai,khac:tKhac,noi:tNoi}[TR]().flat().filter(Boolean)); cuon(y); }
+function ve(){ if(!D) return; const y=cuon(); $('mach').hidden=true; $('trang').replaceChildren(...{hom:tHom,gd:tGd,ct:tCt,dt:tDt,nl:tNl,kh:tKh,vi:tVi,gt:tGt,db:tDb,bc:tBc,cai:tCai,khac:tKhac,noi:tNoi,nha:tNha,nt:tNt}[TR]().flat().filter(Boolean)); cuon(y); chaoNha(); }
 const rong = () => $('trang').clientWidth-(innerWidth<=820?40:72);
 const lk = (chu,onclick,c='') => el('button',{class:'lk '+c,chu,onclick});
 const dauM = (ten,...phai) => el('div',{class:'dauM'},el('h2',{chu:ten}),...phai);
@@ -196,7 +198,7 @@ const xemNhom = ten => { const h=TR==='hom'||TR==='bc'; di('gd',{k:h?0:S.k,kieu:
 
 /* ---------- Hôm nay ---------- */
 function tHom(){
-  S.k=0; const M={ap:mAp,can:mCan,toi:mToi,gan:mGan,tuan:mTuan}, may=innerWidth>820, ks=D.cai.tt.filter(m=>!D.cai.an.includes(m)).map(m=>khoi(...M[m]())), ra=[heroHom()];
+  S.k=0; const M={ap:mAp,can:mCan,toi:mToi,gan:mGan,tuan:mTuan}, may=innerWidth>820, ks=D.cai.tt.filter(m=>!D.cai.an.includes(m)).map(m=>khoi(...M[m]())), ra=[heroHom(),buocDau()];
   if(!may) return [...ra,el('div',{class:'hai'},...ks)];
   // Hai cột: mục kế tiếp vào cột đang ngắn hơn, để không có khoảng trống lớn.
   const cot2=[el('div',{class:'cotH'}),el('div',{class:'cotH'})], cao=[0,0]; ks.forEach(k=>{ const c=cao[1]<cao[0]?1:0; cot2[c].append(k); cao[c]+=3+k.querySelectorAll('.h,.cb,.viec,.ngay7').length*2+(k.querySelector('.thanhP')?4:0); });
@@ -584,6 +586,134 @@ function moVi(n){
     el('div',{class:'hang'},n.tay?nut(n.loai==='quy'?'Gửi, rút, tiêu, lãi':'Ghi khoản mới',()=>n.loai==='quy'?gdQuy(n):themGd({nguon:n.id})):'',nut('Chuyển tiền',()=>chuyenTien(n.id)),nut('Xem giao dịch',()=>xemNguon(n.id))),
     el('div',{class:'doi'},el('button',{class:'nut',chu:'Đóng',onclick:dongHop}),el('button',{class:'nut sang',chu:'Sửa',onclick:()=>{ dongHop(); suaVi(n); }})));
 }
+/* ---------- Mã QR ----------
+ * Tự vẽ ngay trong trang (chuẩn ISO 18004, mức sửa lỗi M), nên mã ghép không phải gửi cho dịch vụ nào. */
+function maQR(chu){
+  const EC=[0,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24], KH=[0,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10], bs=[...new TextEncoder().encode(chu)];
+  const tho=v=>{ let r=(16*v+128)*v+64; if(v>1){ const a=(v/7|0)+2; r-=(25*a-10)*a-55; if(v>6) r-=36; } return r>>3; }, chua=v=>tho(v)-EC[v]*KH[v];
+  let v=1; while(v<16&&chua(v)*8<4+(v<10?8:16)+bs.length*8) v++; if(v>15) throw new Error('Mã quá dài.');
+  const bit=[], them=(x,n)=>{ for(let i=n-1;i>=0;i--) bit.push(x>>i&1); }; them(4,4); them(bs.length,v<10?8:16); bs.forEach(b=>them(b,8)); const cap=chua(v)*8; them(0,Math.min(4,cap-bit.length)); them(0,(8-bit.length%8)%8); for(let p=236;bit.length<cap;p^=253) them(p,8);
+  const dl=[]; for(let i=0;i<bit.length;i+=8) dl.push(bit.slice(i,i+8).reduce((a,b)=>a*2+b,0));
+  // Phần sửa lỗi Reed-Solomon trên trường GF(256).
+  const nhan=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>7)*285); z^=(y>>i&1)*x; } return z; }, n=EC[v]; let g=Array(n).fill(0); g[n-1]=1; for(let i=0,r=1;i<n;i++){ for(let j=0;j<n;j++){ g[j]=nhan(g[j],r); if(j+1<n) g[j]^=g[j+1]; } r=nhan(r,2); }
+  const du=d=>{ const r=Array(n).fill(0); d.forEach(b=>{ const f=b^r.shift(); r.push(0); g.forEach((c,i)=>r[i]^=nhan(c,f)); }); return r; };
+  const k=KH[v], T=tho(v), ngan=k-T%k, dai=T/k|0, khoi=[]; for(let i=0,p=0;i<k;i++){ const d=dl.slice(p,p+=dai-n+(i<ngan?0:1)); khoi.push([d,du(d)]); }
+  const ra=[]; for(let i=0;i<=dai-n;i++) khoi.forEach(([d])=>{ if(i<d.length) ra.push(d[i]); }); for(let i=0;i<n;i++) khoi.forEach(([,e])=>ra.push(e[i]));
+  // Vẽ các ô cố định rồi rải số liệu theo đường zíc zắc.
+  const W=v*4+17, m=Array.from({length:W},()=>Array(W).fill(0)), c=Array.from({length:W},()=>Array(W).fill(false)), dat=(x,y,b)=>{ if(x>=0&&y>=0&&x<W&&y<W){ m[y][x]=b?1:0; c[y][x]=true; } };
+  for(let i=0;i<W;i++){ dat(6,i,i%2===0); dat(i,6,i%2===0); }
+  [[3,3],[W-4,3],[3,W-4]].forEach(([x,y])=>{ for(let a=-4;a<=4;a++) for(let b=-4;b<=4;b++){ const d=Math.max(Math.abs(a),Math.abs(b)); dat(x+a,y+b,d!==2&&d!==4); } });
+  if(v>1){ const a=(v/7|0)+2, b=Math.ceil((W-13)/(a*2-2))*2, vt=[6]; for(let i=a-2;i>=0;i--) vt.push(W-7-i*b); vt.forEach((x,i)=>vt.forEach((y,j)=>{ if((!i&&!j)||(!i&&j===a-1)||(i===a-1&&!j)) return; for(let p=-2;p<=2;p++) for(let q=-2;q<=2;q++) dat(x+p,y+q,Math.max(Math.abs(p),Math.abs(q))!==1); })); }
+  const kieu=mk=>{ let r=mk; for(let i=0;i<10;i++) r=(r<<1)^((r>>9)*0x537); const b=(mk<<10|r)^0x5412, o=i=>b>>i&1; for(let i=0;i<=5;i++) dat(8,i,o(i)); dat(8,7,o(6)); dat(8,8,o(7)); dat(7,8,o(8)); for(let i=9;i<15;i++) dat(14-i,8,o(i)); for(let i=0;i<8;i++) dat(W-1-i,8,o(i)); for(let i=8;i<15;i++) dat(8,W-15+i,o(i)); dat(8,W-8,1); }; kieu(0);
+  if(v>6){ let r=v; for(let i=0;i<12;i++) r=(r<<1)^((r>>11)*0x1f25); const b=v<<12|r; for(let i=0;i<18;i++){ const x=W-11+i%3,y=i/3|0; dat(x,y,b>>i&1); dat(y,x,b>>i&1); } }
+  let i=0; for(let x=W-1;x>=1;x-=2){ if(x===6) x=5; for(let y=0;y<W;y++) for(let j=0;j<2;j++){ const X=x-j, Y=((x+1)&2)===0?W-1-y:y; if(!c[Y][X]&&i<ra.length*8){ m[Y][X]=ra[i>>3]>>(7-(i&7))&1; i++; } } }
+  const MAT=[(x,y)=>(x+y)%2,(x,y)=>y%2,(x)=>x%3,(x,y)=>(x+y)%3,(x,y)=>((x/3|0)+(y/2|0))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2], lat=k=>{ for(let y=0;y<W;y++) for(let x=0;x<W;x++) if(!c[y][x]&&MAT[k](x,y)===0) m[y][x]^=1; };
+  const phat=()=>{ let p=0,d=0; for(const L of [m,m[0].map((_,x)=>m.map(h=>h[x]))]) L.forEach(h=>{ let l=1; for(let x=1;x<=W;x++){ if(x<W&&h[x]===h[x-1]) l++; else { if(l>4) p+=l-2; l=1; } } const s=h.join(''); for(let q=s.search(/(?=10111010000|00001011101)/),o=0;q>=0;){ p+=40; o+=q+1; q=s.slice(o).search(/(?=10111010000|00001011101)/); } }); for(let y=0;y<W;y++) for(let x=0;x<W;x++){ d+=m[y][x]; if(x&&y&&m[y][x]===m[y-1][x]&&m[y][x]===m[y][x-1]&&m[y][x]===m[y-1][x-1]) p+=3; } return p+Math.floor(Math.abs(d*20-W*W*10)/(W*W))*10; };
+  let tot=[1e9,0]; for(let k=0;k<8;k++){ lat(k); kieu(k); const p=phat(); if(p<tot[0]) tot=[p,k]; lat(k); } lat(tot[1]); kieu(tot[1]); return m;
+}
+function hinhQR(chu){ const m=maQR(chu), W=m.length+8; let d=''; m.forEach((h,y)=>h.forEach((b,x)=>{ if(b) d+=`M${x+4} ${y+4}h1v1h-1z`; })); return el('div',{class:'qr'},sv('svg',{viewBox:`0 0 ${W} ${W}`,role:'img','aria-label':'Mã QR để ghép máy','shape-rendering':'crispEdges'},sv('rect',{width:W,height:W,fill:'#fff'}),sv('path',{d,fill:'#131627'}))); }
+
+/* ---------- Mời một máy vào sổ ---------- */
+const chepChu = async(o,chu,tb) => { try{ await navigator.clipboard.writeText(chu); }catch(e){ o.focus(); o.setSelectionRange(0,chu.length); if(!document.execCommand('copy')) return bao('Hãy giữ vào ô để chép'); } bao(tb); };
+/* Mã nằm sau dấu # nên trình duyệt không gửi nó cho máy chủ nào khi mở link. */
+function hopMoi(ten,mo,ma,han){
+  const link=APP_URL+'#'+ma, o=el('input',{class:'nhapo',readonly:true,'aria-label':'Link mời'}); o.value=link;
+  hop(el('h2',{chu:ten}),phu(mo),hinhQR(link),o,phu(han),el('div',{class:'doi nutluu'},el('button',{class:'nut',chu:'Xong',onclick:()=>{ dongHop(); tai(true); }}),el('button',{class:'nut sang',autofocus:true,chu:'Chép link',onclick:()=>chepChu(o,link,'Đã chép link')})));
+}
+const congNhan = () => (D.link.match(/\/s\/([\w-]+)\/exec/)||[])[1];
+async function moiNguoi(n){
+  const c=congNhan(); if(!c) return bao('Hãy lưu link cổng nhận trong Cài đặt, mục Kết nối iPhone trước.');
+  let ma; try{ ma='SCT1.'+c+'.'+await goi('moiNha',n.id); }catch(e){ return bao(e.message); }
+  hopMoi('Mời '+n.ten,'Mở camera trên máy của '+n.ten+' rồi quét mã này. Ở xa thì chép link và gửi riêng cho '+n.ten+'. App sẽ chỉ các bước còn lại.',ma,'Dùng một lần, hết hạn sau 24 giờ. Ai có link này đều vào được sổ của '+n.ten+', nên đừng đăng vào nhóm chung.');
+}
+
+/* ---------- Trang Cả nhà ---------- */
+let NHA=null, nhaDang=false, nhaT=null;
+const coNha = () => !!D&&!!D.nha&&(!D.nha.chu||D.nha.ds.length>0);
+const mauNg = i => `var(--c${[1,2,3,5,7,4,6,8,9][i%9]})`;
+const dau2 = ten => { const t=ten.trim().split(/\s+/); return (t.length>1?t[0][0]+t[t.length-1][0]:ten.slice(0,1)).toUpperCase(); };
+const huyHieu = (ten,i) => el('span',{class:'dm','aria-hidden':'true',style:'--m:'+PH[[1,2,3,5,7,4,6,8,9][i%9]][0],chu:dau2(ten)});
+async function taiNha(){ if(nhaDang) return; nhaDang=true; const goc=DS; try{ NHA={...JSON.parse(await goi('layNha')),goc}; }catch(e){ NHA={loi:e.message,goc}; } nhaDang=false; if(TR==='nha'&&D) ve(); }
+const cauGop = 'Chỉ gồm tổng tiền từng nhóm mỗi tháng. Không có tên nơi chi, khoản thu hay số dư. Không góp thì cũng không xem được trang Cả nhà.';
+function tNha(){
+  const n=D.nha; if(!n) return [el('div',{class:'trong',chu:'Mục này cần bản máy chủ mới hơn.'})];
+  if(n.chu&&!n.ds.length) return [gioiThieuNha()];
+  const ra=[];
+  if(n.chia){ if(!NHA||NHA.goc!==DS) taiNha(); if(NHA&&NHA.ds) ra.push(...tongNha()); else ra.push(NHA&&NHA.loi?el('div',{class:'trong'},el('p',{chu:'Chưa tải được: '+NHA.loi}),el('button',{class:'nut',style:'margin-top:14px',chu:'Thử lại',onclick:()=>{ NHA=null; ve(); }})):el('div',{class:'xuong','aria-label':'Đang tải'},el('i'),el('i'),el('i'))); }
+  else ra.push(el('div',{class:'khung',style:'max-width:560px'},el('h2',{chu:'Xem tổng chi cả nhà'}),phu('Góp tổng chi của bạn để cùng xem với những người đã góp. '+cauGop),el('div',{},el('button',{class:'nut sang',chu:'Góp tổng chi của tôi',onclick:e=>{ e.currentTarget.disabled=true; lamNhanh('luuChia','Đã góp',true); }}))));
+  if(n.chu) ra.push(quanNha());
+  if(n.chia) ra.push(el('div',{class:'cach hep'},congTac('Góp tổng chi của tôi vào trang này',true,()=>lamNhanh('luuChia','Đã ngừng góp',false),cauGop)));
+  return ra;
+}
+function gioiThieuNha(){
+  return el('div',{class:'hep',style:'display:grid;gap:18px;justify-items:start;margin-top:14px'},el('h2',{chu:'Mỗi người trong nhà một sổ riêng'}),
+    el('ul',{class:'buoc'},el('li',{chu:'Mỗi người ghi chi tiêu, đặt PIN và ngân sách trong sổ của mình. Trong app, không ai xem được từng khoản của người khác.'}),el('li',{chu:'Trang Cả nhà gộp tổng chi theo nhóm của những ai đồng ý góp.'}),el('li',{chu:'Các sổ nằm trong Google của bạn, nên bạn mở bảng tính ra thì vẫn đọc được. App sẽ nói rõ điều này với từng người.'})),
+    LA_APP?phu('Để thêm người, mở trang web Sổ chi tiêu bằng Google của bạn, vào Cài đặt, mục Người nhà.'):el('button',{class:'nut sang',chu:'Thêm người nhà',onclick:themNguoi}));
+}
+function tongNha(){
+  const ds=NHA.ds, t=nhaT&&nhaT<=NHA.thang&&nhaT>=NHA.tu?nhaT:NHA.thang, tong=(x,m)=>Object.values(x.th[m]||{}).reduce((a,b)=>a+b,0), ng=ds.map(x=>({...x,t:tong(x,t)})).sort((a,b)=>b.t-a.t), T=ng.reduce((a,x)=>a+x.t,0), pt=phanTram(ng.map(x=>x.t));
+  const f=k=>()=>{ nhaT=dich(t,k); ve(); }, nhom={}; ng.forEach(x=>Object.entries(x.th[t]||{}).forEach(([k,v])=>{ (nhom[k]??={ten:k,t:0,ng:[]}).t+=v; nhom[k].ng.push({ten:x.ten,i:x.i,t:v}); })); const xs=Object.values(nhom).sort((a,b)=>b.t-a.t), pn=phanTram(xs.map(x=>x.t)), M=xs[0]?.t||1;
+  const truoc=[1,2,3].map(k=>dich(t,-k)).filter(m=>m>=NHA.tu).map(m=>ds.reduce((a,x)=>a+tong(x,m),0)).filter(Boolean), tb=truoc.length?truoc.reduce((a,b)=>a+b,0)/truoc.length:0;
+  const dai=(ps,cao)=>el('div',{class:'thanhP',style:`height:${cao}px;margin:0`,'aria-hidden':'true'},...ps.filter(p=>p.t>0).map(p=>el('i',{style:`flex:${p.t} 1 0;background:${mauNg(p.i)}`})));
+  return [el('div',{class:'dauM g ky',style:'gap:6px;margin:0'},el('button',{class:'nut tron','aria-label':'Tháng trước',disabled:t<=NHA.tu,onclick:f(-1)},ic('lui')),el('h2',{style:'min-width:9.500em;text-align:center',chu:'Tháng '+(+t.slice(5))+'/'+t.slice(0,4),'aria-live':'polite'}),el('button',{class:'nut tron','aria-label':'Tháng sau',disabled:t>=NHA.thang,onclick:f(1)},ic('toi'))),
+    el('section',{style:'margin-top:18px'},el('div',{class:'dan',chu:ds.length>1?`Cả nhà đã tiêu, gộp ${ds.length} người`:'Đã tiêu, mới có mình bạn góp'}),soTo(T),tb?phu(`Trung bình ${truoc.length>1?truoc.length+' tháng':'tháng'} trước đó ${so(tron0(tb))}${truoc.length>1?' mỗi tháng':''}.`):''),
+    el('div',{class:'hai',style:'margin-top:34px'},khoi(dauM('Từng người'),T?dai(ng,26):'',...ng.map((x,k)=>el('div',{class:'h'+(k?'':' dau1')},huyHieu(x.ten,x.i),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:x.ten+(x.toi?' (bạn)':'')}),phu(T?chuPt(pt[k],x.t):'Chưa tiêu khoản nào')),el('span',{class:'s so',chu:so(x.t)})))),
+      khoi(dauM('Từng nhóm'),...(xs.length?xs.map((x,k)=>el('button',{class:'ptR',onclick:()=>hop(el('h2',{chu:x.ten}),phu(so(x.t)+' trong tháng '+(+t.slice(5))),el('div',{},...x.ng.sort((a,b)=>b.t-a.t).map(p=>el('div',{class:'h'},huyHieu(p.ten,p.i),el('span',{class:'t'},el('span',{class:'t1',chu:p.ten})),el('span',{class:'s so',chu:so(p.t)})))),nutDong())},el('span',{class:'tren'},el('span',{class:'pt so',chu:chuPt(pn[k],x.t)}),el('span',{class:'ten',chu:x.ten}),el('span',{class:'so',chu:so(x.t)})),el('div',{style:`width:${Math.max(3,x.t/M*100)}%;margin:8px 0 2px`},dai(x.ng,8)))):[el('div',{class:'trong',chu:'Tháng này chưa có khoản chi nào.'})])))];
+}
+const tron0 = n => Math.round(n/1000)*1000;
+
+/* ---------- Chủ sổ thêm, mời, ngắt người nhà (chỉ trên trang web) ---------- */
+function quanNha(){
+  const n=D.nha, tt=x=>[x.may.length?x.may.length+' máy đã ghép':x.moi?'Đang chờ ghép, link còn hạn tới '+lucGon(new Date(x.moi+252e5).toISOString().slice(0,16)):'Chưa ghép máy nào',x.may.length?(x.noi?'đã nối thông báo':'chưa nối thông báo'):'',x.chia?'có góp tổng chi':''].filter(Boolean).join(', ');
+  return el('section',{class:'cach hep'},dauM('Người trong nhà',LA_APP?'':lk('Thêm người',themNguoi)),...n.ds.map((x,k)=>el(LA_APP?'div':'button',{class:'h'+(k?'':' dau1'),onclick:LA_APP?null:()=>moNguoi(x.id)},huyHieu(x.ten,k+1),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:x.ten}),phu(tt(x))),LA_APP?'':ic('toi'))),
+    LA_APP?phu('Thêm hoặc bớt người trên trang web Sổ chi tiêu.',{style:'margin-top:8px'}):el('div',{class:'viec',style:'margin-top:18px'},el('div',{},el('b',{chu:'Phím tắt cho người nhà'}),phu(n.tat?'Đã có link. Người nhà bấm một lần là nối được thông báo ngân hàng.':'Làm một lần để người nhà khỏi phải tự dựng phím tắt.')),el('button',{class:'nut',chu:n.tat?'Đổi link':'Làm ngay',onclick:suaTat})));
+}
+function themNguoi(){
+  const n=D.nha, cu=new Set(n.ds.map(x=>x.id));
+  bieu({ten:'Thêm người nhà',mo:'App tạo một sổ riêng cho người này. Mất khoảng 10 giây.',v:{ten:'',toi:n.ten},o:[{k:'ten',nhan:'Tên người nhà',ph:'Ví dụ: Mẹ',dai:30},{k:'toi',nhan:'Tên của bạn, để người nhà nhận ra',ph:'Ví dụ: anh Hai',dai:30,hien:()=>!n.ten}],
+    luu:async v=>{ if(!v.ten.trim()) throw new Error('Hãy nhập tên người nhà.'); if(!n.ten){ if(!v.toi.trim()) throw new Error('Hãy nhập tên của bạn.'); await goi('luuNha',{chu:true,ten:v.toi}); } await lam('luuNha',{ten:v.ten}); di('nha'); const m=D.nha.ds.find(x=>!cu.has(x.id)); if(m) setTimeout(()=>moiNguoi(m),60); }});
+}
+function moNguoi(id){
+  const x=D.nha.ds.find(n=>n.id===id); if(!x) return dongHop(); const ngay=t=>ngayGon(new Date(t+252e5).toISOString()), loi=el('div',{class:'loi',role:'alert',hidden:true});
+  const hoi=(chu,xn,f)=>{ const b=lk(chu,async()=>{ if(!b.dataset.hoi){ b.dataset.hoi=1; b.textContent=xn; return; } if(await lamHop(b,loi,f,'Đang làm…')) moNguoi(id); },'do'); return b; };
+  hop(el('h2',{chu:x.ten}),x.may.length?el('div',{},...x.may.map(m=>el('div',{class:'h'},el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:m.ten}),phu('Ghép ngày '+ngay(m.t))),hoi('Ngắt','Bấm lần nữa để ngắt',async()=>{ await lam('xoaMayNha',id,m.id); bao('Đã ngắt '+m.ten); })))):phu('Chưa ghép máy nào.'),loi,
+    el('div',{class:'doi'},el('button',{class:'nut',chu:'Đổi tên',onclick:()=>{ dongHop(); bieu({ten:'Đổi tên',v:{ten:x.ten},o:[{k:'ten',nhan:'Tên',dai:30}],luu:async v=>{ await lam('luuNha',{id,ten:v.ten}); bao('Đã đổi tên'); }}); }}),el('button',{class:'nut sang',chu:x.may.length?'Ghép thêm máy':'Lấy mã mời',onclick:()=>moiNguoi(x)})),
+    el('div',{style:'display:flex;justify-content:center'},hoi('Xóa sổ của '+x.ten,'Xóa hẳn mọi khoản đã ghi? Bấm lần nữa',async()=>{ await lam('xoaNha',id); bao('Đã xóa sổ của '+x.ten); })),nutDong());
+}
+function suaTat(){
+  bieu({ten:'Phím tắt cho người nhà',mo:el('ol',{class:'buoc'},...['Trên iPhone (iOS 27 trở lên), mở Phím tắt, giữ vào phím tắt Sổ chi tiêu đang dùng rồi chọn Nhân đôi.','Trong bản sao, thêm tác vụ Văn bản lên đầu và để trống.','Ở tác vụ Lấy nội dung của URL: xóa địa chỉ cũ rồi chọn biến Văn bản, sau đó xóa hẳn dòng khoa.','Mở phần Chi tiết, thẻ Thiết lập, thêm câu hỏi khi nhập cho ô Văn bản, ghi: Dán mã nhận.','Kiểm lại: bản sao không còn địa chỉ và mã bí mật của bạn ở đâu.','Bấm Chia sẻ, Sao chép liên kết iCloud, rồi dán vào ô dưới. Sau đó tắt phần tự động của bản sao để nó không chạy trên máy bạn.'].map(t=>el('li',{chu:t}))),
+    v:{l:D.nha.tat},o:[{k:'l',nhan:'Liên kết iCloud của phím tắt',ph:'https://www.icloud.com/shortcuts/…',dai:120}],luu:async v=>{ await lam('luuTat',v.l); bao(v.l.trim()?'Đã lưu link phím tắt':'Đã bỏ link phím tắt'); }});
+}
+
+/* ---------- Phía người nhà: lời chào, nối thông báo, các bước đầu ---------- */
+let daChao=false;
+function chaoNha(){
+  const n=D&&D.nha; if(daChao||!LA_APP||!n||n.chu||n.chon||$('hop').open||$('bieu').open||!$('man').hidden) return; daChao=true;
+  let gop=true; const chu=n.chuTen||'chủ sổ', loi=el('div',{class:'loi',role:'alert',hidden:true}), nut=el('button',{class:'nut sang',chu:'Bắt đầu',onclick:async()=>{ if(await lamHop(nut,loi,()=>lam('luuChia',gop))) dongHop(); }});
+  hop(el('h2',{chu:'Chào '+n.ten}),el('p',{chu:'Đây là sổ riêng của bạn. Trong app, người khác trong nhà không xem được từng khoản bạn ghi.'}),el('p',{chu:`Sổ nằm trong Google của ${chu}, nên ${chu} mở bảng tính ra thì vẫn đọc được.`}),congTac('Góp tổng chi của tôi vào trang Cả nhà',true,v=>gop=v,cauGop),loi,nut);
+}
+const laAndroid = /Android/.test(navigator.userAgent), laIOS = /iPhone|iPad/.test(navigator.userAgent);
+let anBuoc=false; try{ anBuoc=localStorage.getItem('an-buoc')==='1'; }catch(e){}
+/* Các bước đầu, chỉ hiện khi còn việc chưa làm. */
+function buocDau(){
+  if(anBuoc||!D.nha||(D.nha.chu&&D.giaoDich.length>=3)) return '';
+  const ds=[[D.may.length>0,'Đưa app vào điện thoại','Quét một mã là xong',ghepMoi,!LA_APP],[!!D.baoCuoi,'Nối thông báo ngân hàng','Để app tự ghi mỗi khi có giao dịch',()=>D.nha.nhan?di('nt'):di('cai'),!laAndroid&&(LA_APP||!D.nha.nhan)],[D.coSoDu,'Nhập số dư tài khoản','Để biết còn tiêu được bao nhiêu',suaSoDu,true],[coKhoa(),'Đặt mã PIN','Để người cầm máy không xem được sổ',()=>moDatPin(),true],[false,'Đưa app ra màn hình chính','Mở nhanh như app thường',()=>M.caiApp(),!!(M&&M.coCai&&M.coCai())]].filter(x=>x[4]);
+  if(ds.every(x=>x[0])) return '';
+  return el('section',{class:'khung',style:'margin-top:28px;gap:4px'},el('div',{class:'dauM',style:'margin:0'},el('h2',{chu:'Bắt đầu'}),lk('Ẩn',()=>{ anBuoc=true; try{ localStorage.setItem('an-buoc','1'); }catch(e){} ve(); })),...ds.map(([xong,ten,mo,f])=>el('button',{class:'h','aria-pressed':String(xong),disabled:xong,onclick:f},el('span',{class:'tich'},ic('xong')),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:ten}),phu(xong?'Đã xong':mo)),xong?'':ic('toi'))));
+}
+let NHAN=null;
+const mucNt = () => [phu('Để app tự ghi mỗi khi có giao dịch.'),el('div',{},el('button',{class:'nut',chu:'Xem các bước',onclick:()=>di('nt')}))];
+function tNt(){
+  const n=D.nha, chu=n.chu?'người chia sẻ app':n.chuTen||'chủ sổ'; if(!n.nhan) return tCai();
+  if(!NHAN) goi('layNhan').then(x=>{ NHAN=x; if(TR==='nt') ve(); }).catch(e=>bao(e.message));
+  const tt=el('div',{class:'kqM'+(D.baoCuoi?'':' thieu')},ic(D.baoCuoi?'xong':'bao'),el('div',{},el('b',{chu:D.baoCuoi?'Đang nhận thông báo':'Chưa nhận thông báo nào'}),phu(D.baoCuoi?'Lần gần nhất '+lucGon(D.baoCuoi)+'.':'Làm các bước dưới đây một lần.')));
+  const o=el('input',{class:'nhapo kin',style:'margin-top:10px',readonly:true,'aria-label':'Mã nhận'}); o.value=NHAN?NHAN.nhan:'';
+  const b=(...x)=>el('li',{},...x), nutD=(chu,f)=>el('div',{style:'margin-top:10px'},el('button',{class:'nut',chu,onclick:f}));
+  return [el('div',{class:'hep',style:'display:grid;gap:24px;margin-top:12px'},tt,
+    laAndroid?phu('Trên Android, app chưa tự đọc được thông báo ngân hàng. Bạn bấm dấu cộng để ghi tay, app vẫn tự xếp nhóm.'):!NHAN?el('div',{class:'xuong'},el('i'),el('i')):!(NHAN.tat||TAT)?phu(n.chu?'Phím tắt chung chưa sẵn sàng. Trong lúc chờ, bạn bấm dấu cộng để ghi tay.':`${chu[0].toUpperCase()+chu.slice(1)} chưa gửi phím tắt lên. Nhắc ${chu} làm mục Phím tắt cho người nhà trên trang web. Trong lúc chờ, bạn bấm dấu cộng để ghi tay.`):
+    el('ol',{class:'buoc',style:'gap:22px'},b('Chép mã nhận của bạn.',nutD('Chép mã nhận',()=>chepChu(o,NHAN.nhan,'Đã chép mã nhận')),o),b('Thêm phím tắt. Khi máy hỏi, dán mã vừa chép.',el('div',{style:'margin-top:10px'},el('a',{class:'nut',href:NHAN.tat||TAT,target:'_blank',rel:'noopener noreferrer',chu:'Mở phím tắt'}))),b('Mở phím tắt vừa thêm. Ở phần Thông báo trên cùng, chọn app ngân hàng của bạn rồi bật công tắc.'),b('Xong. Giao dịch kế tiếp sẽ tự hiện trong app.')),
+    phu('Cần iPhone chạy iOS 27 trở lên. Mã nhận chỉ gửi thêm được giao dịch vào sổ của bạn, không xem được gì. Đừng gửi mã cho người khác.'),NHAN?el('div',{},lk('Đổi mã nhận',async()=>{ try{ NHAN=await goi('layNhan',true); ve(); bao('Đã đổi. Hãy dán mã mới vào phím tắt.'); }catch(e){ bao(e.message); } })):'')];
+}
 /* ---------- Biểu đồ cột ---------- */
 function cot(xs,loai,W){
   const H=230,T=16,B=30,L=58,max=Math.max(1,...xs.flatMap(x=>loai.map(l=>x[l[0]]))), mu=10**Math.floor(Math.log10(max)), dinh=[1,1.5,2,3,4,5,8,10].map(k=>k*mu).find(v=>v>=max), y=v=>T+(H-T-B)*(1-v/dinh), rg=(W-L)/xs.length, day=Math.min(24,rg*.3), s=sv('svg',{class:'bd',viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':loai.map(l=>l[1]).join(' và ')+' theo thời gian'});
@@ -658,12 +788,12 @@ function mThe(){
 function mGoi(){
   const xs=[...D.goi].sort((a,b)=>b.chay-a.chay||(a.ngayToi<b.ngayToi?-1:1)), ra=[dauM('Gói tự gia hạn',lk('Thêm gói',()=>suaGoi()))], nam=xs.filter(g=>g.chay).reduce((s,g)=>s+g.tien*(D.tyGia[g.te]||1)*{tuan:52,thang:12,nam:1}[g.chuKy],0);
   if(nam) ra.push(phu(`Trung bình ${tron(nam/12)} mỗi tháng, ${tron(nam)} mỗi năm`+(xs.some(g=>g.chay&&g.te!=='VND')?', gói ngoại tệ tính theo tỷ giá ước chừng.':'.')));
-  else if(!xs.length) ra.push(phu('Chưa có gói nào. Thêm tay, hoặc bật tìm trong Gmail bên dưới.'));
+  else if(!xs.length) ra.push(phu('Chưa có gói nào. '+(D.coThu===false?'Bấm Thêm gói để ghi gói đầu tiên.':'Thêm tay, hoặc bật tìm trong Gmail bên dưới.')));
   xs.forEach((g,i)=>ra.push(el('button',{class:'muc'+(g.chay?'':' tat')+(i?'':' dau1'),onclick:()=>suaGoi(g)},dongM(g.ten,giaGoi(g.tien,g.te)+' / '+CK[g.chuKy]),el('span',{class:'phu'},g.chay?`Trừ ngày ${ngayGon(g.ngayToi)}${g.chuKy==='nam'?'/'+g.ngayToi.slice(0,4):''}, ${g.con?'còn '+g.con+' ngày':'hôm nay'}`:`Đã hủy, dùng đến ${ngayGon(g.ngayToi)}`,g.chay&&g.giaCu?el('span',{class:'vg',chu:`, tăng từ ${giaGoi(g.giaCu,g.te)}`}):''))));
   D.goiY.forEach(g=>ra.push(el('div',{class:'cb'},el('span',{chu:`${g.ten} ${so(g.tien)} lặp lại mỗi tháng. Đây có phải gói tự gia hạn?`}),el('span',{},lk('Theo dõi',()=>suaGoi({ten:g.ten,tien:g.tien,ngayToi:g.ngayToi,goiY:g.khoa})),lk('Không phải',()=>lamNhanh('boGoiY','Đã bỏ qua',g.khoa))))));
   const c=el('input',{type:'checkbox'}); c.checked=D.thuGoi;
   c.onchange=async()=>{ const b=c.checked; c.disabled=true; if(b) bao('Đang tìm trong Gmail, có thể mất một phút…'); try{ await lam('batThuGoi',b); bao(b?'Đã tìm xong':'Đã tắt'); }catch(e){ c.checked=!b; c.disabled=false; bao('Chưa làm được: '+e.message); } };
-  ra.push(el('label',{class:'nho',style:'margin-top:18px'},c,el('span',{},'Tự tìm gói trong Gmail',phu('Chỉ đọc thư về thanh toán, gia hạn và hủy gói của Netflix, Linkvertise, Stripe, ElevenLabs, Roblox, Discord, Kaspersky, Google Play và ChatGPT. Không gửi, không xóa thư.'))));
+  if(D.coThu!==false) ra.push(el('label',{class:'nho',style:'margin-top:18px'},c,el('span',{},'Tự tìm gói trong Gmail',phu('Chỉ đọc thư về thanh toán, gia hạn và hủy gói của Netflix, Linkvertise, Stripe, ElevenLabs, Roblox, Discord, Kaspersky, Google Play và ChatGPT. Không gửi, không xóa thư.'))));
   return ra;
 }
 
@@ -682,7 +812,7 @@ function tBc(){
 }
 function moNhom6(ten,xs){ const b=xs.map(x=>({...x,chi:D.giaoDich.reduce((s,g)=>s+(g.loai==='chi'&&g.nhom===ten&&g.t.startsWith(x.m)?g.tien:0),0)}));
   hop(el('div',{style:'display:flex;gap:14px;align-items:center'},oIc(ten),el('h2',{chu:ten})),cot(b,[['chi','Tiêu']],Math.min(500,innerWidth-64)),el('div',{class:'doi'},el('button',{class:'nut',chu:'Đóng',onclick:dongHop}),el('button',{class:'nut sang',chu:'Xem kỳ này',onclick:()=>{ dongHop(); di('gd',{k:0,nhom:ten,xem:'ds'}); }}))); }
-function tKhac(){ return [el('div',{class:'hep'},...[['ct','Chi tiêu','tron','Phần trăm từng nhóm, dòng tiền, xu hướng'],['vi','Ví','vi','Tài khoản, tiền mặt, quỹ, ngân hàng khác'],['gt','Sắp trả','lich','Lịch trả, gói tự gia hạn, thẻ, trả góp'],['db','Dự báo','du','Số dư 90 ngày tới, thử mua một món'],['nl','Nhìn lại tháng','nhin','Vài con số đáng nhớ của mỗi tháng'],['cai','Cài đặt','chinh','Bảo mật, nhóm, luật, kỳ, giao diện']].map(([t,ten,i,mo],k)=>el('button',{class:'h'+(k?'':' dau1'),onclick:()=>di(t,t==='nl'&&nenLui()?{k:1}:{k:0})},el('span',{class:'o-ic',style:'--m:var(--nen2)'},ic(i)),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:ten}),phu(mo)),ic('toi')))),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu')]; }
+function tKhac(){ return [el('div',{class:'hep'},...[['ct','Chi tiêu','tron','Phần trăm từng nhóm, dòng tiền, xu hướng'],['vi','Ví','vi','Tài khoản, tiền mặt, quỹ, ngân hàng khác'],['gt','Sắp trả','lich','Lịch trả, gói tự gia hạn, thẻ, trả góp'],['db','Dự báo','du','Số dư 90 ngày tới, thử mua một món'],['nl','Nhìn lại tháng','nhin','Vài con số đáng nhớ của mỗi tháng'],...(D.nha&&(coNha()||LA_APP)?[['nha','Cả nhà','nguoi',D.nha.chu?'Tổng chi của mọi người, sổ riêng từng người':'Tổng chi của những người đã góp']]:[]),['cai','Cài đặt','chinh','Bảo mật, nhóm, luật, kỳ, giao diện']].map(([t,ten,i,mo],k)=>el('button',{class:'h'+(k?'':' dau1'),onclick:()=>di(t,t==='nl'&&nenLui()?{k:1}:{k:0})},el('span',{class:'o-ic',style:'--m:var(--nen2)'},ic(i)),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:ten}),phu(mo)),ic('toi')))),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu')]; }
 
 /* ---------- Cài đặt ---------- */
 const TEN_M={ap:'Tháng này tiêu vào đâu',can:'Cần bạn xem',toi:'Sắp trả',gan:'Gần đây',tuan:'Tuần này'};
@@ -703,6 +833,7 @@ function tCai(){
     cum('Nhóm','Màu, hình và từ khóa tự xếp',el('div',{class:'hang'},...nhom('chi')),phu('Khoản thu'),el('div',{class:'hang'},...nhom('thu')),phu('Không tính vào thu chi'),el('div',{class:'hang'},...nhom('bo_qua')),el('div',{},el('button',{class:'chip vien',chu:'Thêm nhóm',onclick:()=>suaNhom()}))),
     cum('Luật tự xếp',D.luat.length?D.luat.length+' luật':'Chưa có luật nào',el('div',{},el('button',{class:'chip vien',chu:'Thêm luật',onclick:()=>suaLuat()})),...(D.luat.length?D.luat.map(l=>el('button',{class:'h'+(l.bat?'':' tat'),onclick:()=>suaLuat(l)},oIc(l.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:(l.chu?'Có chữ “'+l.chu+'”':'Mọi khoản '+l.loai)+(l.tu||l.den?(l.chu?', ':' ')+(l.tu&&l.den?'từ '+so(l.tu)+' đến '+so(l.den):l.tu?'từ '+so(l.tu):'tới '+so(l.den)):'')}),phu('Xếp vào '+l.nhom+(l.nhan.length?', nhãn '+l.nhan.map(n=>'#'+n).join(' '):'')+(l.bat?'':', đang tắt'))))):[el('div',{class:'trong',chu:'Chưa có luật nào. Ví dụ: nơi có chữ “circle k” thì vào Siêu thị & tiện lợi.'})])),
     cum('Bảo mật',tomBaoMat(),...mucBaoMat(bat)),
+    D.nha?el('div',{},D.nha.chu?cum('Người nhà',D.nha.ds.length?D.nha.ds.length+' người, mỗi người một sổ riêng':'Cho người nhà dùng chung app',phu('Mỗi người có sổ, mã PIN và ngân sách riêng. Trang Cả nhà gộp tổng chi của những ai đồng ý góp.'),el('div',{},el('button',{class:'nut'+(D.nha.ds.length?'':' sang'),chu:D.nha.ds.length?'Mở trang Cả nhà':'Tìm hiểu và thêm người',onclick:()=>di('nha')}))):cum('Nối thông báo ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()),D.nha.chu&&D.nha.nhan&&LA_APP?cum('Nối thông báo ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()):''):'',
     LA_APP?'':cum('App trên điện thoại và máy tính',D.may.length?D.may.length+' máy đã ghép':'Chưa ghép máy nào',...mucApp()),
     LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu'),phu('Phiên bản '+PHIEN_BAN+(LA_APP?`, khung ${innerHeight}/${screen.height}`:''),{style:'margin-top:16px'})];
 }
@@ -728,11 +859,9 @@ function mucApp(){
     el('div',{class:'hang'},el('button',{class:'nut sang',chu:'Ghép máy mới',onclick:ghepMoi}))];
 }
 async function ghepMoi(){
-  const cong=(D.link.match(/\/s\/([\w-]+)\/exec/)||[])[1]; if(!cong) return bao('Hãy lưu link cổng nhận trong mục Kết nối iPhone trước.');
-  let ma; try{ ma='SCT1.'+cong+'.'+await goi('taoGhep'); }catch(e){ return bao(e.message); }
-  const o=el('input',{class:'nhapo',readonly:true,'aria-label':'Mã ghép'}); o.value=ma;
-  const chep=async()=>{ try{ await navigator.clipboard.writeText(ma); }catch(e){ o.focus(); o.setSelectionRange(0,ma.length); if(!document.execCommand('copy')) return bao('Hãy giữ vào ô để chép'); } bao('Đã chép mã ghép'); };
-  hop(el('h2',{chu:'Ghép máy mới'}),phu('Mở trang này ngay trên máy bạn muốn ghép, chép mã, rồi mở app và bấm Dán mã. Mã dùng một lần và hết hạn sau 10 phút. Đừng gửi mã cho ai.'),o,APP_URL?el('a',{class:'lk',href:APP_URL,target:'_blank',rel:'noopener noreferrer',chu:'Mở trang cài app'}):'',el('div',{class:'doi'},el('button',{class:'nut',chu:'Đóng',onclick:()=>{ dongHop(); tai(true); }}),el('button',{class:'nut sang',chu:'Chép mã',onclick:chep})));
+  const c=congNhan(); if(!c) return bao('Hãy lưu link cổng nhận trong mục Kết nối iPhone trước.');
+  let ma; try{ ma='SCT1.'+c+'.'+await goi('taoGhep'); }catch(e){ return bao(e.message); }
+  hopMoi('Ghép máy mới','Mở camera trên máy muốn ghép rồi quét mã này, hoặc chép link và mở ngay trên máy đó.',ma,'Dùng một lần, hết hạn sau 10 phút. Ai có link này đều vào được sổ của bạn, nên đừng gửi cho ai.');
 }
 function suaNgayKy(){ bieu({ten:'Kỳ bắt đầu từ ngày',v:{n:Number(D.cai.ky)>0?String(D.cai.ky):'1'},o:[{k:'n',nhan:'Ngày trong tháng',kieu:'ds',ds:Array.from({length:28},(_,i)=>[String(i+1),'Ngày '+(i+1)])}],luu:async v=>{ await lam('luuCai',{ky:Number(v.n)}); bao('Đã đổi cách tính kỳ'); }}); }
 let henK;
@@ -742,7 +871,7 @@ function ketNoi(){
   const link=el('input',{id:'link',class:'nhapo',inputmode:'url',autocomplete:'off',placeholder:'https://script.google.com/macros/s/…/exec'}), khoa=el('input',{id:'khoa',class:'nhapo',readonly:true,placeholder:'Đang ẩn'}); link.value=D.link;
   return el('div',{},el('div',{style:'display:grid;gap:16px'},el('label',{class:'ten'},'Link cổng nhận (link triển khai loại “Bất kỳ ai”)',link),el('div',{class:'hang'},el('button',{class:'chip',chu:'Lưu link',onclick:async()=>{ try{ link.value=D.link=await goi('luuLink',link.value); bao('Đã lưu link'); }catch(e){ bao(e.message); } }}),el('button',{class:'chip',chu:'Chép link',onclick:chep('link')})),
     el('label',{class:'ten'},'Mã bí mật (đừng gửi cho ai)',khoa),el('div',{class:'hang'},el('button',{class:'chip',chu:'Hiện hoặc ẩn',onclick:async()=>{ if(khoa.value){ khoa.value=''; return; } try{ hienKhoa(await goi('layKhoa')); }catch(e){ bao(e.message); } }}),el('button',{class:'chip',chu:'Chép mã',onclick:chep('khoa')})),
-    phu(D.hoaDon?'Đọc hóa đơn Grab lần cuối: '+lucGon(D.hoaDon)+'.':'Chưa đọc hóa đơn Grab.'),D.baoCuoi?phu('Thông báo ngân hàng gần nhất: '+lucGon(D.baoCuoi)+'.'):''));
+    D.coThu===false?'':phu(D.hoaDon?'Đọc hóa đơn Grab lần cuối: '+lucGon(D.hoaDon)+'.':'Chưa đọc hóa đơn Grab.'),D.baoCuoi?phu('Thông báo ngân hàng gần nhất: '+lucGon(D.baoCuoi)+'.'):''));
 }
 /* ---------- Bàn phím tính tiền ---------- */
 /* Trên điện thoại, chạm ô tiền thì hiện bàn phím riêng có cộng trừ nhân chia. Máy tính thì gõ thẳng 120000+35000. */

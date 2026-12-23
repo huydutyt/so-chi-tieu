@@ -8,7 +8,7 @@ window.LA_APP = true;
   const cong = id => 'https://script.google.com/macros/s/' + id + '/exec';
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
   const $ = id => document.getElementById(id);
-  let may = null, cho = null, khoaAes = null;
+  let may = null, cho = null, khoaAes = null, caiDat = null;
   const chu = s => new TextEncoder().encode(s), b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
   const giai64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const ky = async s => new Uint8Array(await crypto.subtle.sign('HMAC', may.khoa, chu(s)));
@@ -21,34 +21,46 @@ window.LA_APP = true;
     try { return JSON.parse(await r.text()); } catch (e) { throw new Error('Máy chủ Google đang bận. Thử lại sau ít giây.'); }
   }
 
+  /* Link mời có dạng …/#SCT1…. Phần sau dấu # không bao giờ được gửi đi khi mở trang. */
+  const LINK = (location.hash.match(/^#(SCT1\.[\w-]{40,140}\.[0-9a-f]{64})$/) || [])[1] || '', boLink = () => { if (location.hash.startsWith('#SCT1')) history.replaceState(null, '', location.pathname); };
+  const laIos = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), trongAppKhac = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent);
+  const chep = async s => { try { await navigator.clipboard.writeText(s); $('ghepLoi').textContent = 'Đã chép.'; } catch (e) { $('ghepLoi').textContent = 'Máy không cho chép. Hãy chép link ở thanh địa chỉ.'; } };
+
   /* Màn hình ghép máy: hiện một lần, khi máy chưa có khóa. */
-  function ghep() {
+  function ghep(nhapTay) {
     if (cho) return cho;
     $('app').hidden = true; $('man').hidden = true; $('ghep').hidden = false;
-    $('ghepMh').hidden = !(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone);
+    const coLink = LINK && !nhapTay, kieu = coLink && trongAppKhac ? 'Ngoai' : coLink && laIos && !navigator.standalone ? 'Cai' : 'Nhap';
+    const hien = k => ['Cai', 'Ngoai', 'Nhap'].forEach(x => { $('ghep' + x).hidden = x !== k; }); hien(kieu);
+    $('ghepMh').hidden = !(laIos && !navigator.standalone && !coLink);
+    // iPhone: bỏ tệp khai báo app để màn hình chính nhớ nguyên link này, mở app ra là tự ghép.
+    if (kieu === 'Cai') document.querySelectorAll('link[rel=manifest]').forEach(x => x.remove());
+    $('ghepChep').onclick = () => chep(LINK); $('ghepChep2').onclick = () => chep(location.href);
+    $('ghepLuon').onclick = () => { hien('Nhap'); $('ghepMa').value = LINK; $('ghep').requestSubmit(); };
     return cho = new Promise(ok => {
       const o = $('ghepMa'), loi = $('ghepLoi'), nut = $('ghepNut');
       $('ghepDan').onclick = async () => { try { o.value = (await navigator.clipboard.readText()).trim(); loi.textContent = ''; } catch (e) { loi.textContent = 'Hãy giữ vào ô bên trên rồi chọn Dán.'; o.focus(); } };
       $('ghep').onsubmit = async e => {
-        e.preventDefault(); const m = o.value.trim().match(/^SCT1\.([\w-]{40,140})\.([0-9a-f]{64})$/);
-        if (!m) { loi.textContent = 'Mã ghép chưa đúng. Hãy chép lại từ trang web.'; return; }
+        e.preventDefault(); const m = o.value.trim().replace(/^.*#(?=SCT1\.)/, '').match(/^SCT1\.([\w-]{40,140})\.([0-9a-f]{64})$/);
+        if (!m) { loi.textContent = 'Mã chưa đúng. Hãy chép lại cả link hoặc cả mã.'; return; }
         nut.disabled = true; nut.textContent = 'Đang ghép…'; loi.textContent = '';
         try {
           const ten = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Điện thoại Android' : /Windows/.test(navigator.userAgent) ? 'Máy tính Windows' : /Mac/.test(navigator.userAgent) ? 'Máy Mac' : 'Máy tính';
           const r = await gui(m[1], { app: 1, ghep: m[2], ten });
           if (!r.ok) throw new Error(r.loi);
           const khoa = await crypto.subtle.importKey('raw', new TextEncoder().encode(r.khoa), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-          may = { may: r.may, cong: m[1], khoa }; khoaAes = null; await kho('readwrite', s => s.put(may, 'may'));
+          may = { may: r.may, cong: m[1], khoa, dau: m[2].slice(0, 8) }; khoaAes = null; await kho('readwrite', s => s.put(may, 'may'));
           if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-          o.value = ''; $('ghep').hidden = true; $('app').hidden = false; cho = null; ok();
+          boLink(); o.value = ''; $('ghep').hidden = true; $('app').hidden = false; cho = null; ok();
         } catch (x) { loi.textContent = x.message; } finally { nut.disabled = false; nut.textContent = 'Kết nối'; }
       };
+      if (coLink && kieu === 'Nhap') { o.value = LINK; $('ghep').requestSubmit(); }
     });
   }
 
   const layMay = async () => { if (!may) { may = await kho('readonly', s => s.get('may')); khoaAes = null; } return may; };
   async function goi(ham, a, lan = 0, san) {
-    if (!await layMay()) await ghep();
+    if (!await layMay()) await ghep(); else if (LINK && location.hash.startsWith('#SCT1')) { boLink(); if (may.dau !== LINK.split('.')[2].slice(0, 8)) setTimeout(() => window.bao && window.bao('Máy này đã ghép với một sổ rồi. Hãy mở link trên máy của người được mời.'), 1500); }
     const { t, n } = san || { t: Date.now(), n: hex(16) }, k = await aes(), dem = async c => ({ name: 'AES-CTR', length: 128, counter: (await ky('iv|' + t + '|' + n + '|' + c)).slice(0, 16) });
     const nd = b64(await crypto.subtle.encrypt(await dem('q'), k, chu(JSON.stringify({ ham, a }))));
     let r;
@@ -62,7 +74,7 @@ window.LA_APP = true;
     }
     catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1, san && null); } throw e; }
     if (r.ok) return r.kq;
-    if (r.loi === 'MAY_LA') { may = null; await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep().then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
+    if (r.loi === 'MAY_LA') { may = null; await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep(true).then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
     throw new Error(r.loi);
   }
 
@@ -99,13 +111,15 @@ window.LA_APP = true;
     const c = await navigator.credentials.get({ publicKey: { challenge, rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: tuU64(k.idMat), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } }), r = c.response;
     return goi('moMat', [{ id: c.id, ad: b64(r.authenticatorData), cd: b64(r.clientDataJSON), sg: b64(r.signature) }], 0, san);
   }
-  window.APP_MAY = { docBan, ghiBan: o => ghiBan(o).catch(() => {}), xoaBan, docKhoa, ghiKhoa: o => ghiKhoa(o).catch(() => {}), giuBan, datGiu: v => { try { localStorage.setItem('giu-ban', v ? '1' : '0'); } catch (e) {} if (!v) xoaBan(); }, batMat, moMat, tenMat, coMat: false };
+  window.APP_MAY = { docBan, ghiBan: o => ghiBan(o).catch(() => {}), xoaBan, docKhoa, ghiKhoa: o => ghiKhoa(o).catch(() => {}), giuBan, datGiu: v => { try { localStorage.setItem('giu-ban', v ? '1' : '0'); } catch (e) {} if (!v) xoaBan(); }, batMat, moMat, tenMat, coMat: false, coCai: () => !!caiDat, caiApp: async () => { const c = caiDat; if (!c) return; caiDat = null; c.prompt(); await c.userChoice.catch(() => {}); if (window.ve) window.ve(); } };
+  // Android và máy tính: trình duyệt cho phép cài thì hiện một bước "Đưa app ra màn hình chính".
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); caiDat = e; if (window.ve) window.ve(); });
   if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(x => { window.APP_MAY.coMat = x; }).catch(() => {});
 
   /* Đóng vai google.script để dùng lại nguyên giao diện của trang web. */
   const chay = (ok, loi) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => chay(f, loi) : k === 'withFailureHandler' ? f => chay(ok, f) : (...a) => { goi(k, a).then(ok, loi); } });
   window.google = { script: { run: chay(() => {}, () => {}), history: { push: (_, __, h) => { if (location.hash.slice(1) !== h) history.pushState(null, '', '#' + h); }, setChangeHandler: f => addEventListener('popstate', () => f({ location: { hash: location.hash.slice(1) } })) } } };
-  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (location.hash && !LINK) history.replaceState(null, '', location.pathname);
   // iPhone mở từ màn hình chính: chừa chỗ cho đồng hồ và lớp mờ của iOS, giữ trang luôn cao bằng màn hình.
   if (navigator.standalone === true && /iPhone/.test(navigator.userAgent)) {
     // iOS hay báo khung trang thấp hơn màn hình đúng bằng phần đồng hồ, làm thanh dưới bị hở. Lấy thẳng chiều cao màn hình.
