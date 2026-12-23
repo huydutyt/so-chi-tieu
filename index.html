@@ -23,7 +23,7 @@
 <ol><li>Trên chính máy này, mở trang web Sổ chi tiêu.</li><li>Vào Cài đặt, mục App trên điện thoại và máy tính, bấm Ghép máy mới rồi Chép mã.</li><li>Quay lại đây và dán mã.</li></ol>
 <label class="ten" for="ghepMa">Mã ghép<input id="ghepMa" class="nhapo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SCT1…"></label>
 <div class="loi" id="ghepLoi" role="alert"></div><div class="doi"><button type="button" class="nut" id="ghepDan">Dán mã</button><button class="nut sang" id="ghepNut">Kết nối</button></div></form>
-<form id="man" hidden autocomplete="off"><h2>Sổ chi tiêu</h2><label class="phu" for="pin">Nhập mã PIN 6 số</label><input id="pin" class="kin" inputmode="numeric" maxlength="6" autocomplete="off"><div class="loi" id="manLoi" role="alert"></div><button class="nut sang" id="manMo">Mở</button></form>
+<form id="man" hidden autocomplete="off"><h2>Sổ chi tiêu</h2><button type="button" class="nut sang" id="manMat" hidden>Mở bằng Face ID</button><label class="phu" for="pin" id="manNhan">Nhập mã PIN 6 số</label><input id="pin" class="kin" inputmode="numeric" maxlength="6" autocomplete="off"><div class="loi" id="manLoi" role="alert"></div><button class="nut sang" id="manMo">Mở</button></form>
 <div id="app">
 <header id="dau"><div class="b"><span class="hieu" id="hieu">Sổ chi tiêu</span><nav class="muc-chinh" id="dhT" aria-label="Các trang"></nav><span class="phai" id="nutT"></span></div></header>
 <main id="trang" class="b" tabindex="-1" style="outline:none"><div class="trong">Đang tải…</div></main>

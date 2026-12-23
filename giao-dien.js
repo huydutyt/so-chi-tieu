@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '14, ngày 23/12';
+const PHIEN_BAN = '15, ngày 23/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const APP_URL = 'https://huydutyt.github.io/so-chi-tieu/';
@@ -19,8 +19,11 @@ const ngayGon = s => (+s.slice(8,10))+'/'+(+s.slice(5,7));
 const lucGon = t => t.slice(11,16)+' ngày '+ngayGon(t);
 const ngayDai = s => new Date(s.slice(0,10)+'T12:00').toLocaleDateString('vi-VN',{weekday:'long'})+', '+ngayGon(s)+(D&&s.slice(0,4)!==D.nay.slice(0,4)?'/'+s.slice(0,4):'');
 const bayGio = () => new Date(Date.now()+252e5).toISOString().slice(0,16);
-const nhapTien = v => v.replace(/\D/g,'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+$)/g,'.');
-const docTien = (v,te) => te&&te!=='VND' ? Number(v.replace(',','.')) : Number(v.replace(/\D/g,''));
+const nhapTien = v => v.replace(/[*xX:/]/g,c=>c==='/'||c===':'?'÷':'×').replace(/-/g,'−').replace(/[^\d+−×÷]/g,'').replace(/^[+−×÷]+/,'').replace(/[+−×÷]+(?=[+−×÷])/g,'').replace(/\d+/g,n=>n.slice(0,15).replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+$)/g,'.')).replace(/[+−×÷]/g,' $& ');
+const coPhep = v => /[+−×÷]/.test(v);
+/* Tính nhân chia trước, cộng trừ sau. Dấu còn dở ở cuối thì bỏ qua. */
+function tinhTien(v){ const t=v.replace(/[^\d+−×÷]/g,'').replace(/[+−×÷]+$/,'').match(/\d+|[+−×÷]/g)||[]; if(!t.length) return 0; const s=[Number(t[0])]; for(let i=1;i<t.length;i+=2){ const n=Number(t[i+1]); if(t[i]==='×') s.push(s.pop()*n); else if(t[i]==='÷') s.push(n?s.pop()/n:NaN); else s.push(t[i]==='−'?-n:n); } const r=Math.round(s.reduce((a,b)=>a+b,0)); return Number.isFinite(r)?r:0; }
+const docTien = (v,te) => te&&te!=='VND' ? Number(v.replace(',','.')) : tinhTien(String(v));
 const giaGoi = (n,te) => te==='VND' ? so(n) : CHE ? '•••• '+te : n.toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+te;
 function el(tag,o={},...con){ const e=document.createElement(tag); for(const k in o){ if(o[k]==null||o[k]===false) continue; if(k==='chu') e.textContent=o[k]; else if(k.startsWith('on')) e[k]=o[k]; else e.setAttribute(k,o[k]===true?'':o[k]); } e.append(...con.flat().filter(x=>x!=null&&x!==false&&x!=='')); return e; }
 function sv(tag,o={},...con){ const e=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const k in o) if(o[k]!=null) e.setAttribute(k,o[k]); e.append(...con); return e; }
@@ -63,25 +66,30 @@ const oIc = ten => el('span',{class:'o-ic',style:'--m:'+PH[kieuN(ten)[0]][0]},hi
 const cham = ten => el('i',{style:'--m:'+mauN(ten)});
 
 /* ---------- Gọi máy chủ ---------- */
-let phien='', cham0=Date.now(), anLuc=0, D=null, DS='', SD=null, henSD, CT=null, dangTai=false, hangDoi=[];
+const NHOP = { lay(){ try{ return localStorage.getItem('phien')||''; }catch(e){ return ''; } }, dat(p){ try{ p?localStorage.setItem('phien',p):localStorage.removeItem('phien'); }catch(e){} } };
+const M = window.APP_MAY||null; // Phần dành riêng cho app: bản sao đã mã hóa, Face ID.
+let phien=M?'':NHOP.lay(), cham0=Date.now(), anLuc=0, D=null, DS='', SD=null, henSD, CT=null, dangTai=false, hangDoi=[];
 const goiMay = (ham,...a) => new Promise((ok,loi) => google.script.run.withSuccessHandler(ok).withFailureHandler(loi)[ham](...a));
-const goi2 = (im,ham,a) => goiMay('goiHam',phien,ham,a,im).catch(e=>{ if(String(e.message).includes('KHOA_PIN')){ khoaMan(); throw new Error('Trang đã khóa. Hãy nhập mã PIN.'); } throw e; });
+const goi2 = (im,ham,a) => goiMay('goiHam',phien,ham,a,im).catch(e=>{ if(String(e.message).includes('KHOA_PIN')){ khoaMan(); throw new Error('Sổ đang khóa. Hãy mở khóa trước.'); } throw e; });
 const goi = (ham,...a) => goi2(false,ham,a);
 let hen; function bao(t,nut,viec){ $('bao').textContent=t; if(nut) $('bao').append(el('button',{chu:nut,onclick:()=>{ $('bao').hidden=true; viec(); }})); $('bao').hidden=false; clearTimeout(hen); hen=setTimeout(()=>$('bao').hidden=true,nut?8000:3500); }
-async function tai(im){
+async function tai(im,keo){
   if(dangTai) return; dangTai=true; document.querySelectorAll('.nut-tai').forEach(n=>n.classList.toggle('quay',!im));
-  try{ nhan(await goi2(!!im,'layDuLieu',[]),im); }
+  try{ nhan(await goi2(!!im&&!keo,'layDuLieu',[]),im); }
   catch(e){ if($('man').hidden&&(!im||!D)){ if(D) bao('Không tải được: '+e.message); else $('trang').replaceChildren(el('div',{class:'trong'},el('p',{chu:'Chưa tải được: '+e.message}),el('button',{class:'nut',style:'margin-top:14px',chu:'Thử lại',onclick:()=>tai()}))); } }
   finally{ dangTai=false; document.querySelectorAll('.nut-tai').forEach(n=>n.classList.remove('quay')); }
 }
 function nhan(s,im){
-  const dau=!D; if(im&&s===DS) return; DS=s; D=JSON.parse(s);
+  const dau=!D; if(im&&s===DS){ taiCT(); return; } DS=s; D=JSON.parse(s); ghiNho();
   if(dau){ CHE=D.cai.che; veDau(); }
   if(im&&$('trang').contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   ve(); taiCT();
 }
-/* Còn tiêu được: chỉ hỏi khi đã có mã PIN và đã biết số dư. */
-async function taiCT(){ if(!D||!D.coPin||!D.coSoDu){ CT=null; return; } try{ const c=JSON.parse(await goi2(true,'layConTieu',[])); if(!D) return; const doi=JSON.stringify(c)!==JSON.stringify(CT); CT=c; if(doi&&TR==='hom') ve(); }catch(e){} }
+/* Còn tiêu được: chỉ hỏi khi đã biết số dư. */
+async function taiCT(){ if(!D||!D.coSoDu){ CT=null; return; } try{ const c=JSON.parse(await goi2(true,'layConTieu',[])); if(!D) return; const doi=JSON.stringify(c)!==JSON.stringify(CT); CT=c; ghiNho(); if(doi&&TR==='hom') ve(); }catch(e){} }
+/* Giữ một bản sao đã mã hóa trên máy để lần sau mở là thấy ngay, rồi mới hỏi máy chủ xem có gì mới. */
+let henN; function ghiNho(){ if(!M) return; clearTimeout(henN); henN=setTimeout(()=>{ if(!D) return; M.ghiKhoa({sau:D.khoaSau,pin:D.coPin,mat:D.mat}); M.ghiBan({dl:DS,ct:CT}); },400); }
+function nhoCho(){ if(D) try{ localStorage.setItem('cho',JSON.stringify({tr:TR,xem:S.xem,k:S.k,kieu:S.kieu,y:Math.round(cuon()),t:Date.now()})); }catch(e){} }
 const lam = async(ham,...a) => { nhan(await goi(ham,...a)); };
 const lamNhanh = async(ham,tb,...a) => { try{ await lam(ham,...a); if(tb) bao(tb); }catch(e){ bao('Chưa làm được: '+e.message); } };
 
@@ -202,9 +210,9 @@ function heroHom(){
     if(k.tre) o.append(phu('Lương kỳ này chưa về, nên web tạm tính tới hết hôm nay.'));
     return o;
   }
-  const ds=trong(k.tu,k.den), chi=tongCua(ds,'chi'), cho=D.coPin&&D.coSoDu;
+  const ds=trong(k.tu,k.den), chi=tongCua(ds,'chi'), cho=D.coSoDu;
   o.append(el('div',{class:'dan',chu:theoThang(k)?'Đã tiêu trong tháng này':'Đã tiêu từ '+ngayGon(k.tu)}),soTo(chi),el('div',{class:'dan'},soSanh(0)));
-  if(!cho) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:D.coPin?'Nhập số dư tài khoản':'Đặt mã PIN',onclick:()=>D.coPin?suaSoDu():moDatPin()}),el('span',{class:'phu',style:'max-width:34em',chu:D.coPin?'Để tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.':'Đặt xong mới được hiện số dư và tính bạn còn tiêu được bao nhiêu mỗi ngày.'})));
+  if(!cho) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:'Nhập số dư tài khoản',onclick:suaSoDu}),el('span',{class:'phu',style:'max-width:34em',chu:'Để tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.'})));
   return o;
 }
 function soSanh(i){ const k=kySo(i), t=kyTruoc(i), c=khoangChi(k.tu,k.den); if(!t) return 'Chưa đủ số liệu để so với kỳ trước.'; const a=tongCua(t.ds,'chi'), l=c-a, e=el('span',{},(t.nay?'Cùng lúc này kỳ trước tiêu ':'Kỳ trước tiêu ')); e.append(el('span',{class:'so',chu:so(a)}),l?', kỳ này '+(l>0?'nhiều hơn ':'ít hơn '):', bằng nhau',l?el('b',{class:'so'+(l>0?' vg':''),chu:so(Math.abs(l))}):'','.'); return e; }
@@ -399,7 +407,7 @@ function mQuy(){
     const k=el('div',{class:'muc'+(i?'':' dau1')},dongM(n.ten,co?so(SD[n.id]):n.coSo?'•••••• đ':''));
     if(co&&n.muc) k.append(thanh(SD[n.id]/n.muc),phu(`${Math.round(SD[n.id]/n.muc*100)}% mục tiêu ${so(n.muc)}`+(n.han?`, trước ${ngayGon(n.han)}/${n.han.slice(0,4)}`+(SD[n.id]<n.muc&&n.han>D.nay?`, cần thêm ${tron((n.muc-SD[n.id])/Math.max(1,Math.ceil(cach(D.nay,n.han)/30.4)))} mỗi tháng`:''):'')));
     k.append(phu(a.length?'Tháng này '+a.join(', '):'Tháng này chưa có giao dịch'),el('div',{style:'display:flex;flex-wrap:wrap;gap:0 20px'},n.tay?lk('Gửi, rút, tiêu',()=>gdQuy(n)):'',lk('Xem giao dịch',()=>xemNguon(n.id)),lk('Sửa',()=>suaQuy(n)))); ra.push(k); });
-  ra.push(el('button',{class:'chip',style:'margin-top:12px',chu:SD?'Ẩn số dư':'Hiện số dư trong 1 phút',onclick:async()=>{ if(SD){ SD=null; ve(); return; } if(!D.coPin){ moDatPin('Đặt mã PIN trước, rồi số dư mới được gửi tới trang.'); return; } try{ await xemSD(); }catch(e){ bao(e.message); } }}));
+  ra.push(el('button',{class:'chip',style:'margin-top:12px',chu:SD?'Ẩn số dư':'Hiện số dư trong 1 phút',onclick:async()=>{ if(SD){ SD=null; ve(); return; } try{ await xemSD(); }catch(e){ bao(e.message); } }}));
   return ra;
 }
 async function xemSD(){ SD=JSON.parse(await goi('laySoDu')); clearTimeout(henSD); henSD=setTimeout(()=>{ SD=null; if(D&&TR==='kh') ve(); },60000); if(TR==='kh') ve(); }
@@ -464,23 +472,37 @@ function tCai(){
   const cum=(ten,mo,...x)=>{ const d=el('details',{class:'cum'},el('summary',{},el('span',{},el('h3',{chu:ten}),phu(mo)),ic('toi')),el('div',{class:'than'},...x)); d.open=S.moC===ten; d.ontoggle=()=>{ if(d.open){ S.moC=ten; d.parentNode.querySelectorAll('details.cum').forEach(y=>{ if(y!==d) y.open=false; }); } else if(S.moC===ten) S.moC=null; }; return d; };
   return [el('div',{class:'hep',style:'margin-top:10px'},
     cum('Kỳ tính tiền',c.ky==='luong'?'Theo ngày nhận lương':c.ky==='thang'?'Theo tháng':'Từ ngày '+c.ky,doan([['luong','Theo lương'],['thang','Tháng'],['ngay','Từ ngày…']],kyG,g=>g==='ngay'?suaNgayKy():luu({ky:g}),'Cách tính kỳ'),phu(c.ky==='luong'?(kySo(0).luong?`Kỳ mới bắt đầu mỗi khi có khoản thu thuộc nhóm Lương. Kỳ này từ ${ngayGon(kySo(0).tu)}.`:'Chưa thấy khoản thu nào thuộc nhóm Lương, nên web tạm tính theo tháng.'):c.ky==='thang'?'Kỳ bắt đầu ngày 1 hằng tháng.':`Kỳ bắt đầu ngày ${c.ky} hằng tháng.`),
-      el('div',{class:'hang'},el('button',{class:'chip',chu:c.dem?'Luôn giữ lại '+so(c.dem):'Đặt tiền luôn giữ lại',onclick:suaGiu}),el('button',{class:'chip',chu:D.coPin?'Nhập lại số dư':'Đặt mã PIN để tính số còn tiêu được',onclick:()=>D.coPin?suaSoDu():moDatPin()}))),
+      el('div',{class:'hang'},el('button',{class:'chip',chu:c.dem?'Luôn giữ lại '+so(c.dem):'Đặt tiền luôn giữ lại',onclick:suaGiu}),el('button',{class:'chip',chu:D.coSoDu?'Nhập lại số dư':'Nhập số dư tài khoản',onclick:suaSoDu}))),
     cum('Giao diện','Nền, che số tiền, trang Hôm nay',doan([['toi','Tối'],['sang','Sáng'],['may','Theo máy']],nenG,g=>{ nenG=g; try{ localStorage.setItem('nen',g); }catch(e){} apNen(); ve(); },'Nền'),bat('Che số tiền mỗi khi mở trang',c.che,v=>luu({che:v}),'Bấm biểu tượng con mắt để hiện.'),
       el('div',{},el('h3',{chu:'Trang Hôm nay'}),...c.tt.map((m,i)=>el('div',{class:'h',style:'min-height:52px;padding:4px 0'},bat(TEN_M[m],!c.an.includes(m),v=>luu({an:v?c.an.filter(x=>x!==m):[...c.an,m]})),el('span',{style:'margin-left:auto;display:flex;gap:4px'},el('button',{class:'nut tron','aria-label':'Đưa '+TEN_M[m]+' lên',disabled:!i,onclick:doiCho(i,-1)},ic('len')),el('button',{class:'nut tron','aria-label':'Đưa '+TEN_M[m]+' xuống',disabled:i===c.tt.length-1,onclick:doiCho(i,1)},ic('xuong'))))))),
     cum('Nhóm','Màu, hình và từ khóa tự xếp',el('div',{class:'hang'},...nhom('chi')),phu('Khoản thu'),el('div',{class:'hang'},...nhom('thu')),phu('Không tính vào thu chi'),el('div',{class:'hang'},...nhom('bo_qua')),el('div',{},el('button',{class:'chip vien',chu:'Thêm nhóm',onclick:()=>suaNhom()}))),
     cum('Luật tự xếp',D.luat.length?D.luat.length+' luật':'Chưa có luật nào',el('div',{},el('button',{class:'chip vien',chu:'Thêm luật',onclick:()=>suaLuat()})),...(D.luat.length?D.luat.map(l=>el('button',{class:'h'+(l.bat?'':' tat'),onclick:()=>suaLuat(l)},oIc(l.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:(l.chu?'Có chữ “'+l.chu+'”':'Mọi khoản '+l.loai)+(l.tu||l.den?(l.chu?', ':' ')+(l.tu&&l.den?'từ '+so(l.tu)+' đến '+so(l.den):l.tu?'từ '+so(l.tu):'tới '+so(l.den)):'')}),phu('Xếp vào '+l.nhom+(l.nhan.length?', nhãn '+l.nhan.map(n=>'#'+n).join(' '):'')+(l.bat?'':', đang tắt'))))):[el('div',{class:'trong',chu:'Chưa có luật nào. Ví dụ: nơi có chữ “circle k” thì vào Siêu thị & tiện lợi.'})])),
-    cum('Bảo mật',D.coPin?'Đã có mã PIN':'Chưa có mã PIN',el('div',{class:'hang'},el('button',{class:'chip',chu:D.coPin?'Đổi mã PIN':'Đặt mã PIN',onclick:()=>moDatPin()}),D.coPin?el('button',{class:'chip',chu:'Khóa ngay',onclick:khoaMan}):'',LA_APP?'':el('button',{class:'chip',chu:'Đổi mã bí mật',onclick:moDoiKhoa})),bat('Ẩn số tiền trong thông báo iPhone',D.anBao,v=>lamNhanh('anTienThongBao',v?'Thông báo iPhone sẽ không hiện số tiền':'Thông báo iPhone sẽ hiện số tiền',v),'Bật nếu bạn không muốn người khác đọc được trên màn hình khóa.'),
-      phu(D.saiMa?`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}. Nếu không phải bạn, hãy đổi mã bí mật.`:'Chưa có lần nào gửi sai mã bí mật.'),D.saiApp?phu(`Có ${D.saiApp.n} lần ghép máy sai mã hoặc máy lạ gọi vào, gần nhất ${lucGon(D.saiApp.t)}. Tất cả đã bị chặn.`):'',phu('Dữ liệu chỉ nằm trong Google Sheet của bạn. Trang không gọi ra nơi nào khác và không lưu giao dịch trong trình duyệt.')),
+    cum('Bảo mật',tomBaoMat(),...mucBaoMat(bat)),
     LA_APP?'':cum('App trên điện thoại và máy tính',D.may.length?D.may.length+' máy đã ghép':'Chưa ghép máy nào',...mucApp()),
     LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu'),phu('Phiên bản '+PHIEN_BAN+(LA_APP?`, khung ${innerHeight}/${screen.height}`:''),{style:'margin-top:16px'})];
 }
+const TEN_SAU=[[0,'Mỗi lần mở'],[60,'Sau 1 giờ'],[1440,'Sau 1 ngày'],[10080,'Sau 7 ngày'],[-1,'Không hỏi lại']];
+const coKhoa = () => D.coPin||(M&&D.mat);
+const tomBaoMat = () => !coKhoa()?'Đang tắt khóa':[D.coPin?'Mã PIN':'',M&&D.mat?M.tenMat:''].filter(Boolean).join(' và ')+', hỏi lại '+(TEN_SAU.find(x=>x[0]===D.khoaSau)||['','sau 1 ngày'])[1].toLowerCase().replace('không hỏi lại','không bao giờ');
+function mucBaoMat(bat){
+  // Công tắc chỉ đổi khi máy chủ đã nhận, nên vẽ lại ngay để nó không nhảy trước.
+  const gat=f=>v=>{ ve(); f(v); };
+  return [
+    bat('Hỏi mã PIN',D.coPin,gat(v=>v?moDatPin():tatPin()),'Tắt thì ai cầm được máy đã mở màn hình đều xem được sổ.'),
+    M&&M.coMat?bat('Mở bằng '+M.tenMat,D.mat,gat(async v=>{ try{ if(v) nhan(await M.batMat(phien)); else await lam('tatMat'); bao(v?'Đã bật '+M.tenMat:'Đã tắt '+M.tenMat); }catch(e){ bao(e.name==='NotAllowedError'?'Bạn chưa xác nhận '+M.tenMat:e.message); } }),'Chỉ bật cho máy này. Khuôn mặt không rời khỏi máy, sổ chỉ nhận lời xác nhận.'):'',
+    coKhoa()?el('div',{style:'display:grid;gap:10px;margin:6px 0 4px'},el('b',{chu:'Hỏi lại khi không dùng app'}),el('div',{class:'hang',role:'radiogroup','aria-label':'Hỏi lại khi không dùng app'},...TEN_SAU.map(([g,t])=>el('button',{class:'chip',role:'radio','aria-checked':String(D.khoaSau===g),chu:t,onclick:()=>lamNhanh('luuKhoaSau','Đã lưu',g)})))):'',
+    M?bat('Mở nhanh bằng bản sao trên máy',M.giuBan(),v=>{ M.datGiu(v); if(v) ghiNho(); bao(v?'Lần sau mở app sẽ thấy số ngay':'Đã xóa bản sao trên máy'); },'Bản sao được mã hóa AES-256 và tự xóa khi app khóa.'):'',
+    bat('Ẩn số tiền trong thông báo iPhone',D.anBao,v=>lamNhanh('anTienThongBao',v?'Thông báo iPhone sẽ không hiện số tiền':'Thông báo iPhone sẽ hiện số tiền',v),'Bật nếu bạn không muốn người khác đọc được trên màn hình khóa.'),
+    el('div',{class:'hang'},D.coPin?el('button',{class:'chip',chu:'Đổi mã PIN',onclick:()=>moDatPin()}):'',coKhoa()?el('button',{class:'chip',chu:'Khóa ngay',onclick:()=>khoaMan(true)}):'',LA_APP?'':el('button',{class:'chip',chu:'Đổi mã bí mật',onclick:moDoiKhoa})),
+    phu(D.saiMa?`Có ${D.saiMa.n} lần gửi sai mã bí mật, gần nhất ${lucGon(D.saiMa.t)}.`:'Chưa có lần nào gửi sai mã bí mật.'),D.saiApp?phu(`Có ${D.saiApp.n} lần ghép máy sai mã hoặc máy lạ gọi vào, gần nhất ${lucGon(D.saiApp.t)}. Tất cả đã bị chặn.`):''];
+}
+function tatPin(){ bieu({ten:'Tắt mã PIN',mo:'Sổ sẽ mở thẳng, không hỏi PIN trên mọi máy đã ghép. Bạn bật lại lúc nào cũng được.',v:{cu:''},o:[{k:'cu',nhan:'Mã PIN hiện tại',kieu:'pin'}],luu:async v=>{ phien=await goi('datPin',v.cu,''); NHOP.dat(''); await tai(); bao('Đã tắt mã PIN'); }}); }
 function mucApp(){
   const ngay=t=>ngayGon(new Date(t+252e5).toISOString());
   return [phu('Mỗi máy có một khóa riêng. Mất máy thì bấm Ngắt, máy đó không xem được gì nữa.'),...D.may.map(m=>el('div',{class:'h'},el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:m.ten}),phu('Ghép ngày '+ngay(m.t)+(m.cuoi?', dùng gần nhất '+ngay(m.cuoi):''))),lk('Ngắt',e=>{ const n=e.currentTarget; if(n.dataset.hoi){ lamNhanh('xoaMay','Đã ngắt '+m.ten,m.id); return; } n.dataset.hoi=1; n.textContent='Bấm lần nữa để ngắt'; },'do'))),
     el('div',{class:'hang'},el('button',{class:'nut sang',chu:'Ghép máy mới',onclick:ghepMoi}))];
 }
 async function ghepMoi(){
-  if(!D.coPin) return moDatPin('App bắt buộc có mã PIN. Đặt xong rồi bấm Ghép máy mới lần nữa.');
   const cong=(D.link.match(/\/s\/([\w-]+)\/exec/)||[])[1]; if(!cong) return bao('Hãy lưu link cổng nhận trong mục Kết nối iPhone trước.');
   let ma; try{ ma='SCT1.'+cong+'.'+await goi('taoGhep'); }catch(e){ return bao(e.message); }
   const o=el('input',{class:'nhapo',readonly:true,'aria-label':'Mã ghép'}); o.value=ma;
@@ -497,6 +519,29 @@ function ketNoi(){
     el('label',{class:'ten'},'Mã bí mật (đừng gửi cho ai)',khoa),el('div',{class:'hang'},el('button',{class:'chip',chu:'Hiện hoặc ẩn',onclick:async()=>{ if(khoa.value){ khoa.value=''; return; } try{ hienKhoa(await goi('layKhoa')); }catch(e){ bao(e.message); } }}),el('button',{class:'chip',chu:'Chép mã',onclick:chep('khoa')})),
     phu(D.hoaDon?'Đọc hóa đơn Grab lần cuối: '+lucGon(D.hoaDon)+'.':'Chưa đọc hóa đơn Grab.'),D.baoCuoi?phu('Thông báo ngân hàng gần nhất: '+lucGon(D.baoCuoi)+'.'):''));
 }
+/* ---------- Bàn phím tính tiền ---------- */
+/* Trên điện thoại, chạm ô tiền thì hiện bàn phím riêng có cộng trừ nhân chia. Máy tính thì gõ thẳng 120000+35000. */
+const camUng = matchMedia('(pointer:coarse)');
+let oTien=null;
+const phim=el('div',{class:'phim',role:'group','aria-label':'Bàn phím tính tiền',hidden:true});
+const kqTien=el('div',{class:'phu kqT','aria-live':'polite',hidden:true});
+function hienKq(){ if(!oTien) return; const co=coPhep(oTien.value); kqTien.hidden=!co; if(co) kqTien.textContent='= '+tinhTien(oTien.value).toLocaleString('vi-VN')+' đ'; }
+function bamPhim(p){ if(!oTien) return; let v=oTien.value.replace(/[. ]/g,''); if(p==='C') v=''; else if(p==='xoa') v=v.slice(0,-1); else if(p==='='){ v=v?String(Math.max(0,tinhTien(v))):''; } else if(/^\d{4,}$/.test(p)) v=/[+−×÷]$/.test(v)?v+p:p; else v+=p; oTien.value=v; oTien.dispatchEvent(new Event('input',{bubbles:true})); hienKq(); oTien.scrollLeft=9999; }
+function dungPhim(){
+  const dem={}; if(D) D.giaoDich.slice(-150).forEach(g=>{ if(g.loai==='chi'&&g.tien%1000===0) dem[g.tien]=(dem[g.tien]||0)+1; });
+  const nhanh=Object.entries(dem).filter(x=>x[1]>1&&x[0]>=1000).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]);
+  const nut=(p,chu,o={})=>el('button',{type:'button',class:'ph '+(o.c||''),'aria-label':o.ten,onpointerdown:e=>{ e.preventDefault(); bamPhim(p); if(navigator.vibrate) navigator.vibrate(8); },onclick:e=>{ if(!e.detail) bamPhim(p); },chu});
+  phim.replaceChildren(...[nhanh.length?el('div',{class:'phN'},...nhanh.map(t=>nut(t,(+t).toLocaleString('vi-VN'),{c:'nh'}))):'',el('div',{class:'phL'},
+    nut('C','C',{c:'dau',ten:'Xóa hết'}),nut('÷','÷',{c:'dau',ten:'Phép chia'}),nut('×','×',{c:'dau',ten:'Phép nhân'}),nut('xoa','⌫',{c:'dau',ten:'Xóa một số'}),
+    nut('7','7'),nut('8','8'),nut('9','9'),nut('−','−',{c:'dau',ten:'Phép trừ'}),nut('4','4'),nut('5','5'),nut('6','6'),nut('+','+',{c:'dau',ten:'Phép cộng'}),
+    nut('1','1'),nut('2','2'),nut('3','3'),el('button',{type:'button',class:'ph xong',chu:'Xong',onpointerdown:e=>e.preventDefault(),onclick:()=>{ bamPhim('='); const o=oTien; anPhim(); o&&o.blur(); }}),nut('0','0'),nut('000','000'),nut('=','=',{c:'dau',ten:'Bằng'}))].filter(Boolean));
+}
+function anPhim(){ phim.hidden=true; kqTien.hidden=true; phim.replaceChildren(); kqTien.textContent=''; oTien=null; }
+document.addEventListener('focusin',e=>{ const o=e.target; if(!(o instanceof HTMLInputElement&&o.classList.contains('tien'))||o.inputMode==='decimal'){ if(/^(INPUT|SELECT|TEXTAREA)$/.test(o.tagName)) anPhim(); return; } // Chạm nút thì giữ nguyên bố cục, kẻo nút chạy khỏi ngón tay.
+  oTien=o; o.after(kqTien); hienKq(); if(!camUng.matches) return; dungPhim(); const h=o.closest('dialog'); if(!h) return; h.append(phim); phim.hidden=false; setTimeout(()=>o.closest('.o,label,.phanC').scrollIntoView({block:'center'}),30); });
+document.addEventListener('pointerdown',e=>{ const o=e.target; if(camUng.matches&&o instanceof HTMLInputElement&&o.classList.contains('tien')&&o.inputMode==='text') o.inputMode='none'; },true);
+document.addEventListener('input',e=>{ if(e.target===oTien) hienKq(); });
+['hop','bieu'].forEach(i=>$(i).addEventListener('close',anPhim));
 
 /* ---------- Biểu mẫu ---------- */
 function bieu({ten,mo='',o,v,luu,xoa,doi}){
@@ -512,7 +557,7 @@ function bieu({ten,mo='',o,v,luu,xoa,doi}){
     else if(x.kieu==='bat'){ const c=el('input',{type:'checkbox',id}); c.checked=!!v[x.k]; c.onchange=()=>dat(x.k,c.checked); n=el('label',{class:'nho'},c,el('span',{chu:x.nhan})); }
     else if(x.kieu==='ds'){ n=el('select',{id},...x.ds.map(([g,t])=>el('option',{value:g,chu:t}))); n.value=String(v[x.k]); n.onchange=()=>dat(x.k,n.value); }
     else { n=el('input',{id,autocomplete:'off',type:{ngay:'date',luc:'datetime-local'}[x.kieu]||'text',placeholder:x.ph||'',maxlength:x.kieu==='pin'?6:x.dai||300}); n.value=v[x.k]??''; if(x.kieu==='pin'){ n.className='kin'; n.inputMode='numeric'; }
-      if(x.kieu==='tien'){ n.className='tien'; n.inputMode='decimal'; const f=()=>{ if((v.te||'VND')==='VND') n.value=nhapTien(n.value); }; f(); n.oninput=()=>{ f(); dat(x.k,n.value); }; } else n.oninput=()=>dat(x.k,n.value); }
+      if(x.kieu==='tien'){ n.className='tien'; n.inputMode=(v.te||'VND')==='VND'?'text':'decimal'; const f=()=>{ if((v.te||'VND')==='VND') n.value=nhapTien(n.value); }; f(); n.oninput=()=>{ f(); dat(x.k,n.value); }; } else n.oninput=()=>dat(x.k,n.value); }
     const k=el('div',{class:'o'}); if(x.san&&x.san.length) n.oninput=(i=>()=>dat(x.k,i.value))(n), n=el('div',{style:'display:grid;gap:9px'},n,el('div',{class:'hang'},...x.san.slice(0,12).map(t=>el('button',{type:'button',class:'chip',chu:'#'+t,onclick:()=>{ const i=$(id), c=tachNhan(i.value); if(!c.includes(t)) c.push(t); i.value=c.join(', '); dat(x.k,i.value); }})))); if(x.kieu!=='bat') k.append(el('label',{class:'phu',for:id,chu:x.nhan})); k.append(n); if(x.goiY) k.append(el('div',{class:'phu goi-y'})); return [x,k];
   });
   $('bieuTen').textContent=ten; $('bieuMo').replaceChildren(mo); $('bieuO').replaceChildren(...khung.map(k=>k[1])); $('bieuLoi').hidden=true; ve();
@@ -598,9 +643,9 @@ function gdQuy(n){
     luu:async v=>{ await lam('giaoDichQuy',{id:n.id,kieu:v.kieu,tien:docTien(v.tien),nd:v.nd,nhom:v.nhom,t:v.t}); if(SD) await xemSD(); bao('Đã ghi'); }});
 }
 function moDatPin(mo){
-  bieu({ten:D.coPin?'Đổi mã PIN':'Đặt mã PIN',mo:mo||'Trang sẽ hỏi mã này mỗi lần mở và tự khóa sau 5 phút không dùng. Đừng dùng mã PIN của ngân hàng.',v:{cu:'',moi:'',lai:''},
+  bieu({ten:D.coPin?'Đổi mã PIN':'Đặt mã PIN',mo:mo||'Bạn chọn được bao lâu thì hỏi lại trong Cài đặt, Bảo mật. Đừng dùng mã PIN của ngân hàng.',v:{cu:'',moi:'',lai:''},
     o:[{k:'cu',nhan:'Mã PIN hiện tại',kieu:'pin',hien:()=>D.coPin},{k:'moi',nhan:'Mã PIN mới, 6 số',kieu:'pin'},{k:'lai',nhan:'Nhập lại mã mới',kieu:'pin'}],
-    luu:async v=>{ if(!/^\d{6}$/.test(v.moi)) throw new Error('Mã PIN phải gồm 6 chữ số.'); if(v.moi!==v.lai) throw new Error('Hai lần nhập chưa giống nhau.'); phien=await goi('datPin',v.cu,v.moi); await tai(); bao('Đã đặt mã PIN'); }});
+    luu:async v=>{ if(!/^\d{6}$/.test(v.moi)) throw new Error('Mã PIN phải gồm 6 chữ số.'); if(v.moi!==v.lai) throw new Error('Hai lần nhập chưa giống nhau.'); phien=await goi('datPin',v.cu,v.moi); if(!M&&D.khoaSau) NHOP.dat(phien); await tai(); bao('Đã đặt mã PIN'); }});
 }
 function moDoiKhoa(){
   bieu({ten:'Đổi mã bí mật',mo:'Mã cũ mất hiệu lực ngay. Sau đó bạn phải dán mã mới vào ô khoa trong các phím tắt trên iPhone, nếu không giao dịch mới sẽ không được ghi.',v:{ok:false},o:[{k:'ok',nhan:'Tôi sẽ cập nhật phím tắt ngay sau khi đổi',kieu:'bat'}],
@@ -628,7 +673,7 @@ async function lamHop(nut,loi,viec,chu='Đang lưu…'){ const cu=nut.textConten
 function mo(g){
   let nhom=g.nhom; const tay=g.id.endsWith('-tay')&&!g.goc, loi=el('div',{class:'loi',role:'alert',hidden:true}), nn=el('div',{class:'hang',role:'radiogroup','aria-label':'Nhóm'});
   const veN=()=>nn.replaceChildren(...[...new Set([...doanNhom(g,3),...nhomCua(g.loai)])].map(n=>el('button',{type:'button',class:'chip',role:'radio','aria-checked':String(n===nhom),onclick:()=>{ nhom=n; veN(); }},cham(n),n))); veN();
-  const ghi=el('textarea',{rows:1,maxlength:300,placeholder:'Ví dụ: ăn trưa với Nam'}), nhan=el('input',{class:'nhapo',maxlength:120,autocomplete:'off',placeholder:'Ví dụ: Đà Lạt, làm video'}), nho=el('input',{type:'checkbox'}), soT=el('input',{class:'nhapo',inputmode:'numeric',autocomplete:'off'}), luc=el('input',{class:'nhapo',type:'datetime-local'});
+  const ghi=el('textarea',{rows:1,maxlength:300,placeholder:'Ví dụ: ăn trưa với Nam'}), nhan=el('input',{class:'nhapo',maxlength:120,autocomplete:'off',placeholder:'Ví dụ: Đà Lạt, làm video'}), nho=el('input',{type:'checkbox'}), soT=el('input',{class:'nhapo tien',inputmode:'text',autocomplete:'off'}), luc=el('input',{class:'nhapo',type:'datetime-local'});
   ghi.value=g.ghiChu; nhan.value=g.nhan.join(', '); nho.checked=!g.chung&&!/^chuyen (khoan|tien)|\bchuyen\b/.test(kd(g.nd)); soT.value=nhapTien(String(g.tien)); soT.oninput=()=>soT.value=nhapTien(soT.value); luc.value=g.t;
   const san=tatNhan().filter(n=>!g.nhan.includes(n)).slice(0,8), noi=D.giaoDich.filter(x=>khoaNoi(x)===khoaNoi(g)).length, anh=g.goc?D.giaoDich.filter(x=>x.goc===g.goc):[];
   const luu=el('button',{class:'nut sang',chu:'Lưu',onclick:async()=>{ if(await lamHop(luu,loi,()=>lam('suaGiaoDich',g.id,nhom,ghi.value,!g.chung&&nho.checked,tay?{tien:docTien(soT.value),t:luc.value}:null,tachNhan(nhan.value)))){ dongHop(); bao('Đã lưu'); } }});
@@ -644,7 +689,7 @@ function chia(g){
   const p=[{tien:'',nhom:g.nhom,ghi:''},{tien:'',nhom:CHUA,ghi:''}], o=el('div',{style:'display:grid;gap:14px'}), con=el('div',{'aria-live':'polite'}), loi=el('div',{class:'loi',role:'alert',hidden:true}), ds=[CHUA,...nhomCua(g.loai)];
   const luu=el('button',{class:'nut sang',chu:'Chia',onclick:async()=>{ if(await lamHop(luu,loi,()=>lam('chiaGiaoDich',g.id,p.map(x=>({tien:docTien(x.tien),nhom:x.nhom,ghiChu:x.ghi}))),'Đang chia…')){ dongHop(); bao('Đã chia khoản này'); } }});
   const tinh=()=>{ const l=g.tien-p.reduce((s,x)=>s+docTien(x.tien),0); con.textContent=l?(l>0?'Còn '+soN(l)+' đ chưa chia':'Đang chia thừa '+soN(-l)+' đ'):'Vừa đủ'; con.className=l?'vg':'phu'; luu.disabled=l!==0||p.some(x=>!docTien(x.tien)); };
-  const veP=()=>{ o.replaceChildren(...p.map((x,i)=>{ const t=el('input',{class:'nhapo',inputmode:'numeric',placeholder:'Số tiền','aria-label':'Số tiền phần '+(i+1),autocomplete:'off'}), n=el('select',{class:'nhapo','aria-label':'Nhóm phần '+(i+1)},...ds.map(k=>el('option',{value:k,chu:k}))), c=el('input',{class:'nhapo',maxlength:300,placeholder:'Ghi chú','aria-label':'Ghi chú phần '+(i+1),autocomplete:'off'});
+  const veP=()=>{ o.replaceChildren(...p.map((x,i)=>{ const t=el('input',{class:'nhapo tien',inputmode:'text',placeholder:'Số tiền','aria-label':'Số tiền phần '+(i+1),autocomplete:'off'}), n=el('select',{class:'nhapo','aria-label':'Nhóm phần '+(i+1)},...ds.map(k=>el('option',{value:k,chu:k}))), c=el('input',{class:'nhapo',maxlength:300,placeholder:'Ghi chú','aria-label':'Ghi chú phần '+(i+1),autocomplete:'off'});
       t.value=x.tien; n.value=x.nhom; c.value=x.ghi; t.oninput=()=>{ t.value=x.tien=nhapTien(t.value); tinh(); }; t.onfocus=()=>{ const l=g.tien-p.reduce((s,y)=>s+(y===x?0:docTien(y.tien)),0); if(!x.tien&&l>0&&l<g.tien){ t.value=x.tien=nhapTien(String(l)); tinh(); t.select(); } }; n.onchange=()=>x.nhom=n.value; c.oninput=()=>x.ghi=c.value;
       return el('div',{class:'phanC'},t,n,el('button',{class:'nut tron',style:'width:40px;min-height:40px','aria-label':'Bỏ phần '+(i+1),disabled:p.length<3,onclick:()=>{ p.splice(i,1); veP(); }},ic('bo')),c); }),p.length<8?el('button',{class:'chip vien',style:'justify-self:start',chu:'Thêm phần',onclick:()=>{ p.push({tien:'',nhom:CHUA,ghi:''}); veP(); }}):''); tinh(); };
   veP(); hop(el('div',{},el('h2',{chu:'Chia '+soN(g.tien)+' đ'}),phu(tenGd(g)+'. Tổng các phần phải bằng đúng số tiền này.')),o,con,loi,el('div',{class:'doi nutluu'},el('button',{class:'nut',chu:'Hủy',onclick:dongHop}),luu));
@@ -682,19 +727,33 @@ function moTim(dau=''){
 }
 
 /* ---------- Khóa và tự làm mới ---------- */
-function khoaMan(){
-  if(hangDoi.length&&phien) goiMay('goiHam',phien,'xepNhieu',[hangDoi],true).catch(()=>{});
-  hangDoi=[]; sauHop=null; phien=''; D=null; DS=''; SD=null; CT=null; Object.assign(S,{k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,chon:null,thang:null,thangX:null,bang:false}); TR='hom'; clearTimeout(henSD); clearTimeout(henK);
+async function khoaMan(tay){
+  if(hangDoi.length&&D) goiMay('goiHam',phien,'xepNhieu',[hangDoi],true).catch(()=>{});
+  if(tay===true) goiMay('goiHam',phien,'khoaLai',[phien],true).catch(()=>{});
+  hangDoi=[]; sauHop=null; phien=''; NHOP.dat(''); D=null; DS=''; SD=null; CT=null; Object.assign(S,{k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,chon:null,thang:null,thangX:null,bang:false}); TR='hom'; clearTimeout(henSD); clearTimeout(henK); clearTimeout(henN);
   ['hop','bieu'].forEach(i=>$(i).open&&$(i).close()); ['trang','hop','bieuO','bieuMo','bieuTen','bieuLoi','mach','bao'].forEach(i=>$(i).replaceChildren()); $('bieu').firstElementChild.onsubmit=null; $('bieuXoa').onclick=null;
-  $('mach').hidden=$('bao').hidden=true; $('app').hidden=true; $('man').hidden=false; $('manLoi').textContent=''; $('pin').value=''; $('pin').focus();
+  anPhim();
+  $('mach').hidden=$('bao').hidden=true; $('app').hidden=true; $('man').hidden=false; $('manLoi').textContent=''; $('pin').value='';
+  let k={pin:true}; if(M){ M.xoaBan(); k=await M.docKhoa()||k; if(!k.mat&&!k.pin) k.pin=true; }
+  const mat=!!(M&&k.mat); $('manMat').hidden=!mat; if(mat) $('manMat').textContent='Mở bằng '+M.tenMat; ['manNhan','pin','manMo'].forEach(i=>$(i).hidden=!k.pin); $('manMo').classList.toggle('sang',!mat);
+  if(mat) $('manMat').focus(); else $('pin').focus();
 }
-$('man').onsubmit=async e=>{ e.preventDefault(); const n=$('manMo'), p=$('pin').value; if(p.length<6||n.disabled) return; n.disabled=true; n.textContent='Đang mở…'; $('manLoi').textContent='';
-  try{ phien=await goiMay('moKhoa',p); cham0=Date.now(); $('pin').value=''; $('man').hidden=true; $('app').hidden=false; $('trang').replaceChildren(el('div',{class:'trong',chu:'Đang tải…'})); veDau(); await tai(); }catch(x){ $('manLoi').textContent=x.message; $('pin').value=''; $('pin').focus(); } finally{ n.disabled=false; n.textContent='Mở'; } };
+function moMan(r){ const o=JSON.parse(r); phien=o.phien; cham0=Date.now(); $('pin').value=''; $('man').hidden=true; $('app').hidden=false; troLai(); veDau(); nhan(o.dl); if(!M&&D.khoaSau) NHOP.dat(phien); }
+async function thuMo(nut,chu,viec){ if(nut.disabled) return; const cu=nut.textContent; nut.disabled=true; nut.textContent=chu; $('manLoi').textContent='';
+  try{ moMan(await viec()); }catch(x){ if($('man').hidden&&!D) $('man').hidden=false; $('manLoi').textContent=x.name==='NotAllowedError'?'Chưa xác nhận được. Bấm để thử lại.':x.message; $('pin').value=''; if($('manMat').hidden) $('pin').focus(); } finally{ nut.disabled=false; nut.textContent=cu; } }
+$('man').onsubmit=e=>{ e.preventDefault(); const p=$('pin').value; if(p.length===6) thuMo($('manMo'),'Đang mở…',()=>goiMay('moVaLay',p)); };
+$('manMat').onclick=()=>thuMo($('manMat'),'Đang mở…',()=>M.moMat());
 $('pin').oninput=e=>{ e.target.value=e.target.value.replace(/\D/g,''); if(e.target.value.length===6) $('man').requestSubmit(); };
+/* Mở lại đúng trang đang xem dở, kể cả khi iPhone đã tắt app để lấy bộ nhớ. */
+let choY=0; function troLai(){ try{ const c=JSON.parse(localStorage.getItem('cho')); if(!c||Date.now()-c.t>864e5||!TEN_TR[c.tr]||c.tr==='noi') return; TR=c.tr; Object.assign(S,{xem:c.xem||'ds',k:c.k||0,kieu:c.kieu||null}); choY=c.y||0; if(choY) requestAnimationFrame(()=>cuon(choY)); }catch(e){} }
 const ranh = () => D&&!document.hidden&&!$('hop').open&&!$('bieu').open&&!hangDoi.length;
-document.addEventListener('visibilitychange',()=>{ document.body.classList.toggle('an',document.hidden); if(document.hidden){ anLuc=Date.now(); if(hangDoi.length) guiHang().catch(()=>{}); return; } if(D&&D.coPin&&Date.now()-anLuc>120000) return khoaMan(); if(ranh()) tai(true); });
+const qua = () => D&&coKhoa()&&D.khoaSau>=0&&Date.now()-cham0>(D.khoaSau?D.khoaSau*60000:300000);
+document.addEventListener('visibilitychange',()=>{ document.body.classList.toggle('an',document.hidden);
+  if(document.hidden){ anLuc=Date.now(); nhoCho(); if(M&&D) M.ghiKhoa({cuoi:Date.now()}); if(hangDoi.length) guiHang().catch(()=>{}); return; }
+  if(qua()||(D&&coKhoa()&&D.khoaSau===0&&Date.now()-anLuc>60000)) return khoaMan(); cham0=Date.now(); if(ranh()&&Date.now()-anLuc>5000) tai(true,true); });
+addEventListener('pagehide',()=>{ nhoCho(); });
 ['pointerdown','keydown'].forEach(k=>addEventListener(k,()=>cham0=Date.now(),true));
-setInterval(()=>{ if(D&&D.coPin&&Date.now()-cham0>300000) khoaMan(); },10000);
+setInterval(()=>{ if(qua()) khoaMan(); },10000);
 setInterval(()=>{ if(ranh()&&!S.chon) tai(true); },60000);
 addEventListener('keydown',e=>{ if(e.key==='/'&&D&&!$('hop').open&&!$('bieu').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){ e.preventDefault(); moTim(); } });
 let rongCu=innerWidth, henR; addEventListener('resize',()=>{ clearTimeout(henR); henR=setTimeout(()=>{ if(innerWidth!==rongCu){ rongCu=innerWidth; ve(); } },200); });
@@ -704,4 +763,14 @@ function chuaCho(){
   g.setProperty('--dinh',(kin?screen.height>=852?59:screen.height>=812?47:20:0)+'px'); g.setProperty('--day',app||kin?'14px':'0px');
 }
 chuaCho(); addEventListener('resize',chuaCho);
-veDau(); tai();
+/* Mở app: có bản sao thì hiện ngay rồi làm mới ngầm; quá hạn thì xóa bản sao và hỏi khóa. */
+(async()=>{
+  veDau(); if(!M) return tai();
+  const k=await M.docKhoa().catch(()=>null);
+  if(k&&(k.pin||k.mat)&&k.sau>=0&&(!k.sau||Date.now()-(k.cuoi||0)>k.sau*60000)) return khoaMan();
+  const b=k&&await M.docBan().catch(()=>null);
+  if(!b){ troLai(); veDau(); return tai(false); }
+  try{ CT=b.ct; troLai(); veDau(); DS=b.dl; D=JSON.parse(b.dl); CHE=D.cai.che; veDau(); ve(); if(choY) cuon(choY); }catch(e){ D=null; DS=''; return tai(); }
+  M.ghiKhoa({cuoi:Date.now()});
+  try{ nhan(await goi2(false,'layDuLieu',[]),true); }catch(e){ if(D) bao(navigator.onLine===false?'Không có mạng, đang xem số liệu lần trước':'Chưa cập nhật được: '+e.message); }
+})();

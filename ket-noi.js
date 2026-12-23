@@ -1,5 +1,6 @@
-/* Kết nối app với Google Apps Script: mỗi yêu cầu được ký bằng khóa riêng của máy.
-   Khóa nằm trong IndexedDB dưới dạng không đọc ra được, kể cả bằng mã của trang. Không lưu giao dịch nào vào máy. */
+/* Kết nối app với Google Apps Script. Mỗi yêu cầu và câu trả lời đều được mã hóa AES-256 rồi ký HMAC-SHA256 bằng khóa riêng của máy.
+   Khóa nằm trong IndexedDB dưới dạng không đọc ra được, kể cả bằng mã của trang.
+   Bản sao số liệu trên máy (nếu bật) được mã hóa AES-256-GCM và bị xóa ngay khi app khóa. */
 window.LA_APP = true;
 (() => {
   const mo = () => new Promise((ok, loi) => { const r = indexedDB.open('so-chi-tieu', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => loi(new Error('Máy này đang chặn bộ nhớ của trang.')); });
@@ -7,7 +8,11 @@ window.LA_APP = true;
   const cong = id => 'https://script.google.com/macros/s/' + id + '/exec';
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
   const $ = id => document.getElementById(id);
-  let may = null, cho = null;
+  let may = null, cho = null, khoaAes = null;
+  const chu = s => new TextEncoder().encode(s), b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
+  const giai64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const ky = async s => new Uint8Array(await crypto.subtle.sign('HMAC', may.khoa, chu(s)));
+  const aes = async () => khoaAes || (khoaAes = await crypto.subtle.importKey('raw', await ky('sct-ma-v1'), 'AES-CTR', false, ['encrypt', 'decrypt']));
 
   async function gui(id, o) {
     let r;
@@ -33,7 +38,7 @@ window.LA_APP = true;
           const r = await gui(m[1], { app: 1, ghep: m[2], ten });
           if (!r.ok) throw new Error(r.loi);
           const khoa = await crypto.subtle.importKey('raw', new TextEncoder().encode(r.khoa), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-          may = { may: r.may, cong: m[1], khoa }; await kho('readwrite', s => s.put(may, 'may'));
+          may = { may: r.may, cong: m[1], khoa }; khoaAes = null; await kho('readwrite', s => s.put(may, 'may'));
           if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
           o.value = ''; $('ghep').hidden = true; $('app').hidden = false; cho = null; ok();
         } catch (x) { loi.textContent = x.message; } finally { nut.disabled = false; nut.textContent = 'Kết nối'; }
@@ -41,18 +46,61 @@ window.LA_APP = true;
     });
   }
 
-  async function goi(ham, a, lan = 0) {
-    if (!may) may = await kho('readonly', s => s.get('may'));
-    if (!may) await ghep();
-    const nd = JSON.stringify({ ham, a }), t = Date.now(), n = hex(16);
-    const ky = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', may.khoa, new TextEncoder().encode(t + '|' + n + '|' + nd)))));
+  const layMay = async () => { if (!may) { may = await kho('readonly', s => s.get('may')); khoaAes = null; } return may; };
+  async function goi(ham, a, lan = 0, san) {
+    if (!await layMay()) await ghep();
+    const { t, n } = san || { t: Date.now(), n: hex(16) }, k = await aes(), dem = async c => ({ name: 'AES-CTR', length: 128, counter: (await ky('iv|' + t + '|' + n + '|' + c)).slice(0, 16) });
+    const nd = b64(await crypto.subtle.encrypt(await dem('q'), k, chu(JSON.stringify({ ham, a }))));
     let r;
-    try { r = await gui(may.cong, { app: 1, may: may.may, t, n, nd, ky }); }
-    catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1); } throw e; }
+    try {
+      r = await gui(may.cong, { app: 2, may: may.may, t, n, nd, ky: b64(await ky(t + '|' + n + '|' + nd)) });
+      if (r.m) {
+        if (r.ky !== b64(await ky('r|' + n + '|' + r.m))) throw new Error('Câu trả lời đã bị thay đổi trên đường truyền.');
+        const nen = await crypto.subtle.decrypt(await dem('r'), k, giai64(r.m));
+        r = JSON.parse(await new Response(new Blob([nen]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+      } else if (r.ok) throw new Error('Câu trả lời không được mã hóa.');
+    }
+    catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1, san && null); } throw e; }
     if (r.ok) return r.kq;
-    if (r.loi === 'MAY_LA') { may = null; await kho('readwrite', s => s.delete('may')); ghep().then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
+    if (r.loi === 'MAY_LA') { may = null; await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep().then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
     throw new Error(r.loi);
   }
+
+  /* ---------- Bản sao đã mã hóa để mở nhanh ---------- */
+  const giuBan = () => { try { return localStorage.getItem('giu-ban') !== '0'; } catch (e) { return true; } };
+  const xoaBan = () => kho('readwrite', s => { s.delete('kb'); return s.delete('ban'); }).catch(() => {});
+  async function ghiBan(o) {
+    const k = await docKhoa(); if (!giuBan() || (k && (k.pin || k.mat) && k.sau === 0)) return xoaBan();
+    let kb = await kho('readonly', s => s.get('kb')); if (!kb) { kb = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await kho('readwrite', s => s.put(kb, 'kb')); }
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ma = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kb, chu(JSON.stringify(o)));
+    await kho('readwrite', s => s.put({ iv, ma }, 'ban'));
+  }
+  async function docBan() {
+    if (!giuBan() || !await layMay()) return null;
+    const [b, kb] = await Promise.all(['ban', 'kb'].map(x => kho('readonly', s => s.get(x)))); if (!b || !kb) return null;
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.iv }, kb, b.ma)));
+  }
+  const docKhoa = () => kho('readonly', s => s.get('khoa'));
+  const ghiKhoa = o => kho('readwrite', s => { const r = s.get('khoa'); r.onsuccess = () => s.put({ cuoi: Date.now(), ...(r.result || {}), ...o }, 'khoa'); return r; }); // Đọc và ghi trong cùng một lượt, để hai lần ghi sát nhau không đè nhau.
+
+  /* ---------- Face ID, vân tay, Windows Hello ---------- */
+  const ua = navigator.userAgent, tenMat = /iPhone/.test(ua) ? 'Face ID' : /iPad|Mac/.test(ua) ? 'Touch ID' : /Windows/.test(ua) ? 'Windows Hello' : 'vân tay hoặc khuôn mặt';
+  const u64 = a => b64(a).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''), tuU64 = s => giai64(s.replace(/-/g, '+').replace(/_/g, '/'));
+  const thach = () => { const san = { t: Date.now(), n: hex(16) }; return [san, chu(san.t + '|' + san.n)]; };
+  async function batMat(phien) {
+    const [san, challenge] = thach();
+    const c = await navigator.credentials.create({ publicKey: { challenge, rp: { name: 'Sổ chi tiêu', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Sổ chi tiêu', displayName: 'Sổ chi tiêu' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
+    const r = c.response, kq = await goi('goiHam', [phien, 'batMat', [{ id: c.id, khoa: b64(r.getPublicKey()), alg: r.getPublicKeyAlgorithm(), cd: b64(r.clientDataJSON) }], false], 0, san);
+    await ghiKhoa({ mat: true, idMat: c.id }); return kq;
+  }
+  async function moMat() {
+    const k = await docKhoa(), [san, challenge] = thach();
+    if (!k || !k.idMat) throw new Error('Máy này chưa bật ' + tenMat + '. Hãy nhập mã PIN.');
+    const c = await navigator.credentials.get({ publicKey: { challenge, rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: tuU64(k.idMat), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } }), r = c.response;
+    return goi('moMat', [{ id: c.id, ad: b64(r.authenticatorData), cd: b64(r.clientDataJSON), sg: b64(r.signature) }], 0, san);
+  }
+  window.APP_MAY = { docBan, ghiBan: o => ghiBan(o).catch(() => {}), xoaBan, docKhoa, ghiKhoa: o => ghiKhoa(o).catch(() => {}), giuBan, datGiu: v => { try { localStorage.setItem('giu-ban', v ? '1' : '0'); } catch (e) {} if (!v) xoaBan(); }, batMat, moMat, tenMat, coMat: false };
+  if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(x => { window.APP_MAY.coMat = x; }).catch(() => {});
 
   /* Đóng vai google.script để dùng lại nguyên giao diện của trang web. */
   const chay = (ok, loi) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => chay(f, loi) : k === 'withFailureHandler' ? f => chay(ok, f) : (...a) => { goi(k, a).then(ok, loi); } });
@@ -67,7 +115,7 @@ window.LA_APP = true;
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, daCo = !!sw.controller;
     sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
-    // Có bản mới thì tự nạp lại lúc đang ở màn hình khóa, không cắt ngang việc bạn đang làm.
-    sw.addEventListener('controllerchange', () => { if (!daCo) return; const thu = () => { if (!$('man').hidden && !$('pin').value) location.reload(); else setTimeout(thu, 3000); }; thu(); });
+    // Có bản mới thì nạp lại lúc vừa mở, lúc đang khóa hoặc lúc bạn rời app, không cắt ngang việc bạn đang làm.
+    sw.addEventListener('controllerchange', () => { if (!daCo) return; const thu = () => { if (document.hidden || (!$('man').hidden && !$('pin').value) || performance.now() < 4000) location.reload(); else setTimeout(thu, 2000); }; document.addEventListener('visibilitychange', () => { if (document.hidden) location.reload(); }); thu(); });
   }
 })();
