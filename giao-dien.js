@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '20, ngày 23/12';
+const PHIEN_BAN = '21, ngày 23/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const TAT = ''; // Link iCloud của phím tắt dùng chung, không chứa mã của ai.
@@ -94,7 +94,8 @@ function nhan(s,im){
 function docDL(s){ DS=s; D=JSON.parse(s); D.moi??=[]; D.suKien??=[]; BQ=null; choGui.forEach(v=>{ try{ apNgay(v); }catch(e){ console.error(e); } }); chotDL(); }
 function chotDL(){ CT=D.ct&&!D.ct.thieu?D.ct:null; SD=D.sd||null; BQ=null; DAU=''; }
 /* Giữ một bản sao đã mã hóa trên máy để lần sau mở là thấy ngay, rồi mới hỏi máy chủ xem có gì mới. */
-let henN; function ghiNho(gap){ if(!M) return; clearTimeout(henN); henN=setTimeout(()=>{ if(!D) return; M.ghiKhoa({sau:D.khoaSau,pin:D.coPin,mat:D.mat}); const cho=choGui.filter(v=>v.nen&&LAP.has(v.ham)).map(({ham,a,du,luc})=>({ham,a,du,luc})); M.ghiBan(cho.length?{dl:DS,cho}:{dl:DS}); },gap&&choGui.length?0:400); }
+const canCat = () => choGui.filter(v=>v.nen&&LAP.has(v.ham)).map(({ham,a,du,luc})=>({ham,a,du,luc}));
+let henN; function ghiNho(gap){ if(!M) return; clearTimeout(henN); henN=setTimeout(()=>{ if(!D) return; M.ghiKhoa({sau:D.khoaSau,pin:D.coPin,mat:D.mat}); const cho=canCat(); M.ghiBan(cho.length?{dl:DS,cho}:{dl:DS}); },gap&&choGui.length?0:400); }
 function nhoCho(){ if(D) try{ localStorage.setItem('cho',JSON.stringify({tr:TR,xem:S.xem,k:S.k,kieu:S.kieu,y:Math.round(cuon()),t:Date.now()})); }catch(e){} }
 
 /* ---------- Số liệu ---------- */
@@ -155,7 +156,7 @@ function sapToi(den){
 /* ---------- Bấm là đổi ngay ----------
    Màn hình = số liệu lần cuối nhận từ máy chủ (DS) + những việc đang chờ lưu (choGui) làm lại lần lượt lên trên.
    Lưu xong việc nào thì bỏ việc đó khỏi hàng. Không lưu được thì cũng bỏ ra, nên màn hình tự trở về đúng như cũ. */
-let choGui=[], dangGui=false, LAN=0, phienCu='', choKhoa=false;
+let choGui=[], dangGui=false, treo=false, LAN=0, phienCu='', choKhoa=false;
 const maMoi = duoi => [...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('')+duoi;
 const timGd = id => D.giaoDich.find(g=>g.id===id);
 const gopN = (a,b) => { const co=new Set(); return [...a,...b].map(x=>String(x).replace(/[|,]/g,' ').replace(/\s+/g,' ').trim().slice(0,24)).filter(x=>{ const k=kd(x).replace(/[^a-z0-9]+/g,' ').trim()||x; if(!x||co.has(k)) return false; co.add(k); return true; }).slice(0,5); };
@@ -191,7 +192,7 @@ const DOI = {
   xoaNganSach(id){ boMuc('nganSach',x=>x.id===id); }, xoaGoi(id){ boMuc('goi',x=>x.id===id); }, xoaLuat(id){ boMuc('luat',x=>x.id===id); }, xoaSuKien(id){ boMuc('suKien',x=>x.id===id); }, xoaNguon(id){ boMuc('nguon',x=>x.id===id); if(D.sd) delete D.sd[id]; }
 };
 /* Gửi lại bao nhiêu lần cũng ra một kết quả, nên mất mạng giữa chừng thì cứ gửi lại, không sợ ghi trùng. */
-const LAP = new Set(['xepNhieu','suaGiaoDich','themGiaoDich','xoaGiaoDich','khoiPhuc','chiaGiaoDich','gopLai','luuCai','luuKhoaSau','anTienThongBao','daXemSai','boLech','boGoiY','bietGia']);
+const LAP = new Set(['xepNhieu','suaGiaoDich','themGiaoDich','xoaGiaoDich','khoiPhuc','chiaGiaoDich','gopLai','luuCai','luuKhoaSau','anTienThongBao','daXemSai','boLech','boGoiY','bietGia','chuyenVi','giaoDichQuy']);
 
 /* Ngân sách và ví tự ghi do máy chủ tính. Trong lúc chờ thì cộng trừ đúng phần vừa đổi. */
 const demNS = () => { const b=boQua(); return D.nganSach.map(s=>{ const tk=String(s.tuKhoa||'').split(',').map(x=>kd(x).trim()).filter(Boolean); return D.giaoDich.reduce((t,g)=>{ const n=g.t.slice(0,10); return g.loai==='chi'&&n>=s.tu&&n<=s.den&&!b.has(g.nhom)&&(!s.nhom.length||s.nhom.includes(g.nhom))&&(!tk.length||tk.some(k=>(' '+kd(g.nd+' '+g.ghiChu+' '+g.cuaHang).replace(/[^a-z0-9]+/g,' ')).includes(' '+k)))?t+g.tien:t; },0); }); };
@@ -206,6 +207,7 @@ function apNgay(v){
   return true;
 }
 function themViec(v){
+  if(treo&&!v.nen){ v.loi(new Error(loiTreo())); return false; }
   LAN++; choGui.push(v); let co=false; try{ co=apNgay(v); }catch(e){ console.error(e); }
   if(co!==false){ chotDL(); ve(); }
   ghiNho(true); chayHang(); return co;
@@ -215,29 +217,33 @@ function ngay(ham,a,tb,nut,viec,du){ const v={ham,a,nen:true,luc:Date.now()}; if
 
 const laMang = e => /không có mạng|không nối được|đang bận|NetworkError|Failed to fetch|Load failed|HTTP 0|timeout|timed out|khóa quá lâu|holding the lock/i.test(e&&e.message);
 const doiGiay = ms => new Promise(ok=>{ const h=setTimeout(xong,ms); function xong(){ clearTimeout(h); removeEventListener('online',xong); ok(); } addEventListener('online',xong); });
+const hetGio = (p,ms) => Promise.race([p,new Promise((_,loi)=>setTimeout(()=>loi(new Error('Máy chủ Google đang bận. Thử lại sau ít giây.')),ms))]);
 /* Mạng chập chờn thì tự gửi lại. Không có mạng thì giữ đó, có mạng là gửi tiếp. */
+const loiTreo = () => navigator.onLine===false?'Máy đang không có mạng.':'Mạng hoặc máy chủ Google đang trục trặc. Thử lại sau ít phút.';
+/* Giữ việc nền lại, trả các bảng đang chờ về cho người dùng, vì những việc đó không tự gửi lại được. */
+function giuLai(){ treo=true; const tra=choGui.filter(x=>!x.nen); if(tra.length){ LAN++; choGui=choGui.filter(x=>x.nen); if(D){ docDL(DS); ve(); } boCho(tra,new Error(loiTreo())); } if(D) bao(navigator.onLine===false?'Chưa có mạng. App giữ thay đổi này và tự lưu khi có mạng lại.':'Chưa lưu được vì mạng hoặc Google trục trặc. App giữ lại và tự lưu sau.'); }
 async function guiMay(v,a){
   let baoRoi=false;
-  for(let i=0;;) try{ return await goiMay('goiHam',phien||phienCu,v.ham,a,false); }
-  catch(e){ if(!laMang(e)||!LAP.has(v.ham)) throw e; if(navigator.onLine===false){ if(!baoRoi&&D) bao('Chưa có mạng. App giữ thay đổi này và tự lưu khi có mạng lại.'); baoRoi=true; await doiGiay(20000); continue; } if(i>=2) throw e; await doiGiay([1200,4000][i++]); }
+  for(let i=0;;) try{ const p=goiMay('goiHam',phien||phienCu,v.ham,a,false); return await (LAP.has(v.ham)?hetGio(p,75000):p); }
+  catch(e){ if(!laMang(e)||!LAP.has(v.ham)) throw e; if(v.nen&&(i>=2||navigator.onLine===false)){ if(!baoRoi) giuLai(); baoRoi=true; await doiGiay(20000); continue; } if(i>=2) throw e; await doiGiay([1200,4000][i++]); }
 }
 /* Gửi từng việc theo đúng thứ tự đã bấm. Nhiều lần xếp nhóm liền nhau thì gộp thành một lượt gửi. */
 async function chayHang(){
-  if(dangGui) return; dangGui=true;
+  if(dangGui) return; dangGui=true; const hong=[];
   try{ while(choGui.length){
     const v=choGui[0], cum=[v];
     if(v.ham==='xepNhieu'&&!v.rieng) for(const x of choGui.slice(1)){ if(x.ham!=='xepNhieu'||x.rieng||cum.reduce((s,y)=>s+y.a[0].length,x.a[0].length)>200) break; cum.push(x); }
-    let s, loi=null; try{ s=await guiMay(v,cum.length>1?[cum.flatMap(x=>x.a[0])]:v.a); }catch(e){ loi=e; }
+    let s, loi=null; try{ s=await guiMay(v,cum.length>1?[cum.flatMap(x=>x.a[0])]:v.a); }catch(e){ loi=e; } treo=false;
     if(loi&&String(loi.message).includes('KHOA_PIN')){ if(D) khoaMan(); boCho(choGui.filter(x=>!x.nen),new Error('Sổ đang khóa. Hãy mở khóa trước.')); choGui=choGui.filter(x=>x.nen); break; } // Mở khóa xong thì gửi tiếp.
     if(loi&&cum.length>1&&!laMang(loi)){ cum.forEach(x=>x.rieng=1); continue; } // Có một khoản sai thì gửi riêng từng khoản, để các khoản khác vẫn được lưu.
-    const ra=choGui.splice(0,loi&&laMang(loi)?choGui.length:cum.length); LAN++;
+    const ra=choGui.splice(0,cum.length); LAN++;
     if(!loi){ if(D) nhanNen(s); ra.forEach(x=>{ if(x.ok) x.ok(); if(x.sau&&D) bao(x.sau); }); continue; }
     if(D){ docDL(DS); ghiNho(true); ve(); }
-    boCho(ra.filter(x=>!x.nen),loi); const nen=ra.filter(x=>x.nen);
-    if(nen.length&&D) bao((nen.length>1?`Chưa lưu được ${nen.length} thay đổi`:'Chưa lưu được')+', đã trả lại như cũ. '+loi.message,'Thử lại',()=>nen.forEach(x=>themViec({ham:x.ham,a:x.a,du:x.du,nen:true,luc:Date.now()})));
+    boCho(ra.filter(x=>!x.nen),loi); const nen=ra.filter(x=>x.nen); hong.push(...nen);
+    if(nen.length&&D) bao((hong.length>1?`Chưa lưu được ${hong.length} thay đổi`:'Chưa lưu được')+', đã trả lại như cũ. '+loi.message,'Thử lại',()=>hong.splice(0).forEach(x=>themViec({ham:x.ham,a:x.a,du:x.du,nen:true,luc:Date.now()})),60000);
   } }finally{ dangGui=false; }
   if(!D&&choKhoa&&!choGui.length) goiMay('goiHam',phienCu,'khoaLai',[phienCu],true).catch(()=>{});
-  if(!choGui.length){ phienCu=''; choKhoa=false; if(D) ghiNho(true); }
+  if(!choGui.length){ phienCu=''; choKhoa=false; if(D) ghiNho(true); else if(M) M.xoaBan(); }
 }
 const boCho = (ds,loi) => ds.forEach(x=>{ if(x.loi) x.loi(loi); });
 /* Máy chủ trả lời xong một việc nền. Đúng như đang hiện thì không vẽ lại, để trang không giật khi đang xem. */
@@ -1206,7 +1212,7 @@ function bieu(cai,loiCu=''){
   const chay=async(nut,viec,chu)=>{ const cu=nut.textContent, CHAM={}; nut.disabled=true; nut.textContent=chu; $('bieuLoi').hidden=true;
     const p=(async()=>viec())(); let kq; try{ kq=await (cho?p:Promise.race([p,new Promise(ok=>setTimeout(()=>ok(CHAM),150))])); $('bieu').close(); }catch(e){ if(D){ $('bieuLoi').textContent=e.message; $('bieuLoi').hidden=false; } } finally{ nut.disabled=false; nut.textContent=cu; }
     if(kq!==CHAM) return; bao(chu,null,null,20000);
-    p.catch(e=>{ if(!D) return; const lai=()=>bieu(cai,e.message); if($('hop').open||$('bieu').open) bao('Chưa lưu được: '+e.message,'Mở lại',lai); else{ $('bao').hidden=true; lai(); } }); };
+    p.catch(e=>{ if(!D) return; const lai=()=>bieu(cai,e.message); if($('hop').open||$('bieu').open){ bao('Chưa lưu được: '+e.message,null,null,8000); const doi=()=>{ if(!D) return; const h=['bieu','hop'].map($).find(x=>x.open); if(h) h.addEventListener('close',()=>setTimeout(doi),{once:true}); else lai(); }; doi(); } else{ $('bao').hidden=true; lai(); } }); };
   $('bieu').firstElementChild.onsubmit=e=>{ e.preventDefault(); chay($('bieuLuu'),()=>luu(v),'Đang lưu…'); };
   const x=$('bieuXoa'); x.hidden=!xoa; const tX=xoa&&xoa.ten||'Xóa'; x.textContent=tX; let lan=0; x.onclick=()=>{ if(!lan++){ x.textContent='Bấm lần nữa để '+tX.toLowerCase(); return; } chay(x,xoa,'Đang làm…'); };
   $('bieuHuy').onclick=()=>$('bieu').close(); $('bieu').showModal();
@@ -1289,7 +1295,7 @@ function chuyenTien(tu){
   const vi=D.nguon.map(n=>[n.id,n.ten]), tay=id=>(D.nguon.find(n=>n.id===id)||{}).tay; if(vi.length<2||!D.nguon.some(n=>n.tay)) return bao('Cần thêm ít nhất một ví tự ghi, ví dụ Tiền mặt.');
   const den=(D.nguon.find(n=>n.id!==tu&&(n.tay||tay(tu)))||{}).id, v={tu:tu||(D.nguon.find(n=>n.loai==='chinh'&&n.id!==den)||D.nguon.find(n=>n.id!==den)).id,den,tien:'',nd:'',t:bayGio()};
   bieu({ten:'Chuyển tiền giữa hai ví',mo:'Không tính là thu hay chi.',v,o:[{k:'tien',nhan:'Số tiền (đồng)',kieu:'tien',ph:'0'},{k:'tu',nhan:'Từ ví',kieu:'ds',ds:vi},{k:'den',nhan:'Sang ví',kieu:'ds',ds:vi,goiY:v=>{ const a=[v.tu,v.den].filter(x=>!tay(x)); return a.length===1?`Phía ${tenNguon(a[0])} do thông báo ngân hàng tự ghi, app chỉ ghi ví còn lại nên không bị tính hai lần.`:a.length?'Hai tài khoản này tự cập nhật, không cần ghi.':''; }},{k:'nd',nhan:'Ghi chú (không bắt buộc)',dai:200},{k:'t',nhan:'Lúc',kieu:'luc'}],
-    luu:async v=>{ await lam('chuyenVi',{tu:v.tu,den:v.den,tien:docTien(v.tien),nd:v.nd,t:v.t}); bao('Đã chuyển'); }});
+    luu:async v=>{ await lam('chuyenVi',{ma:v.ma??=maMoi('-tay'),ma2:v.ma2??=maMoi('-tay'),tu:v.tu,den:v.den,tien:docTien(v.tien),nd:v.nd,t:v.t}); bao('Đã chuyển'); }});
 }
 function suaSk(s){
   const v={ten:'',tu:D.nay,den:cong(D.nay,3),tuGan:true,ganCu:!s,...(s||{}),tien:s&&s.tien?String(s.tien):''};
@@ -1301,7 +1307,7 @@ function gdQuy(n){
   bieu({ten:n.ten,v:{kieu:'gui',tien:'',nd:'',nhom:'',t:bayGio()},
     o:[{k:'kieu',nhan:'Việc cần ghi',kieu:'chon',ds:[['gui','Gửi vào'],['rut','Rút ra'],['tieu','Tiêu từ quỹ'],['lai','Tiền lãi']],goiY:v=>({gui:'Chuyển nội bộ, không tính là chi.',rut:'Chuyển nội bộ, không tính là thu.',tieu:'Tính là khoản chi.',lai:'Tính là khoản thu.'})[v.kieu]},{k:'tien',nhan:'Số tiền (đồng)',kieu:'tien',ph:'0'},{k:'nd',nhan:'Nội dung (không bắt buộc)'},
       {k:'nhom',nhan:'Nhóm',kieu:'chon',ds:[['','Tự xếp'],...D.nhom.filter(x=>x.loai==='chi').map(x=>[x.ten,x.ten])],hien:v=>v.kieu==='tieu'},{k:'t',nhan:'Lúc',kieu:'luc'}],
-    luu:async v=>{ await lam('giaoDichQuy',{id:n.id,kieu:v.kieu,tien:docTien(v.tien),nd:v.nd,nhom:v.nhom,t:v.t}); bao('Đã ghi'); }});
+    luu:async v=>{ await lam('giaoDichQuy',{ma:v.ma??=maMoi('-tay'),id:n.id,kieu:v.kieu,tien:docTien(v.tien),nd:v.nd,nhom:v.nhom,t:v.t}); bao('Đã ghi'); }});
 }
 function moDatPin(mo){
   bieu({cho:true,ten:D.coPin?'Đổi mã PIN':'Đặt mã PIN',mo:mo||'Bạn chọn được bao lâu thì hỏi lại trong Cài đặt, Bảo mật. Đừng dùng mã PIN của ngân hàng.',v:{cu:'',moi:'',lai:''},
@@ -1337,7 +1343,7 @@ function mo(g){
   const ghi=el('textarea',{rows:1,maxlength:300,placeholder:'Ví dụ: ăn trưa với Nam'}), nhan=el('input',{class:'nhapo',maxlength:120,autocomplete:'off',placeholder:'Ví dụ: Đà Lạt, làm video'}), nho=el('input',{type:'checkbox'}), soT=el('input',{class:'nhapo tien',inputmode:'text',autocomplete:'off'}), luc=el('input',{class:'nhapo',type:'datetime-local'});
   ghi.value=g.ghiChu; nhan.value=g.nhan.join(', '); nho.checked=!g.chung&&!/^chuyen (khoan|tien)|\bchuyen\b/.test(kd(g.nd)); soT.value=nhapTien(String(g.tien)); soT.oninput=()=>soT.value=nhapTien(soT.value); luc.value=g.t;
   const san=tatNhan().filter(n=>!g.nhan.includes(n)).slice(0,8), noi=D.giaoDich.filter(x=>khoaNoi(x)===khoaNoi(g)).length, anh=g.goc?D.giaoDich.filter(x=>x.goc===g.goc):[];
-  const luu=el('button',{class:'nut sang',chu:'Lưu',onclick:()=>{ const sua=tay?{tien:docTien(soT.value),t:luc.value}:null; try{ if(sua){ kiemTien(sua.tien); kiemLuc(sua.t); } }catch(e){ loi.textContent=e.message; loi.hidden=false; return; } dongHop(); ngay('suaGiaoDich',[g.id,nhom,ghi.value,!g.chung&&nho.checked,sua,tachNhan(nhan.value)],'Đã lưu'); }});
+  const luu=el('button',{class:'nut sang',chu:'Lưu',onclick:()=>{ const sua=tay?{tien:docTien(soT.value),t:luc.value}:null; try{ if(sua){ kiemTien(sua.tien); kiemLuc(sua.t); } }catch(e){ loi.textContent=e.message; loi.hidden=false; return; } dongHop(); ngay('suaGiaoDich',[g.id,nhom===g.nhom?(timGd(g.id)||g).nhom:nhom,ghi.value,!g.chung&&nho.checked,sua,tachNhan(nhan.value)],'Đã lưu'); }});
   hop(el('div',{},el('div',{class:'to vua so',style:'margin:0 0 6px'},(g.loai==='thu'?'+':'')+(CHE?'•••••':soN(g.tien)),el('small',{chu:'đ'})),el('div',{class:'t1',chu:[g.cuaHang,g.nd].filter(Boolean).join(', ')||'(không có nội dung)'}),phu(g.t.slice(11)+', '+ngayDai(g.t)+(tenNguon(g.nguon)?', '+tenNguon(g.nguon):'')),phu(LY_DO[g.cach]||'')),
     anh.length?el('div',{},...anh.map(x=>el('div',{class:'h',style:'min-height:0;padding:8px 0'},el('span',{class:'t',chu:(x.id===g.id?'Phần này: ':'')+x.nhom+(x.ghiChu?', '+x.ghiChu:'')}),el('span',{class:'s so',chu:so(x.tien)})))):'',
     nn,tay?el('div',{class:'doi'},el('label',{class:'ten'},'Số tiền',soT),el('label',{class:'ten'},'Lúc',luc)):'',el('label',{class:'ten'},'Ghi chú',ghi),el('div',{style:'display:grid;gap:9px'},el('label',{class:'ten'},'Nhãn, cách nhau bằng dấu phẩy',nhan),san.length?el('div',{class:'hang'},...san.map(t=>el('button',{type:'button',class:'chip',chu:'#'+t,onclick:e=>{ const c=tachNhan(nhan.value); if(!c.includes(t)) c.push(t); nhan.value=c.join(', '); e.currentTarget.remove(); }}))):''),
@@ -1401,13 +1407,13 @@ async function khoaMan(tay){
   ['hop','bieu'].forEach(i=>$(i).open&&$(i).close()); ['trang','hop','bieuO','bieuMo','bieuTen','bieuLoi','mach','bao'].forEach(i=>$(i).replaceChildren()); $('bieu').firstElementChild.onsubmit=null; $('bieuXoa').onclick=null;
   anPhim();
   $('mach').hidden=$('bao').hidden=true; $('app').hidden=true; $('man').hidden=false; $('manLoi').textContent=''; $('pin').value='';
-  let k={pin:true}; if(M){ M.xoaBan(); k=await M.docKhoa()||k; if(!k.mat&&!k.pin) k.pin=true; }
+  let k={pin:true}; if(M){ const cho=canCat(); if(cho.length) M.ghiBan({cho}); else M.xoaBan(); k=await M.docKhoa()||k; if(!k.mat&&!k.pin) k.pin=true; }
   const mat=!!(M&&k.mat); $('manMat').hidden=!mat; if(mat) $('manMat').textContent='Mở bằng '+M.tenMat; ['manNhan','pin','manMo'].forEach(i=>$(i).hidden=!k.pin); $('manMo').classList.toggle('sang',!mat);
   if(mat) $('manMat').focus(); else $('pin').focus();
 }
 function moMan(r){ const o=JSON.parse(r); phien=o.phien; cham0=Date.now(); $('pin').value=''; $('man').hidden=true; $('app').hidden=false; troLai(); veDau(); nhan(o.dl); if(!M&&D.khoaSau) NHOP.dat(phien); }
 async function thuMo(nut,chu,viec){ if(nut.disabled) return; const cu=nut.textContent; nut.disabled=true; nut.textContent=chu; $('manLoi').textContent='';
-  try{ moMan(await viec()); }catch(x){ if($('man').hidden&&!D) $('man').hidden=false; $('manLoi').textContent=x.name==='NotAllowedError'?'Chưa xác nhận được. Bấm để thử lại.':x.message; $('pin').value=''; if($('manMat').hidden) $('pin').focus(); } finally{ nut.disabled=false; nut.textContent=cu; } }
+  const lan=LAN; try{ moMan(await viec()); if(lan!==LAN&&!choGui.length) tai(true); }catch(x){ if($('man').hidden&&!D) $('man').hidden=false; $('manLoi').textContent=x.name==='NotAllowedError'?'Chưa xác nhận được. Bấm để thử lại.':x.message; $('pin').value=''; if($('manMat').hidden) $('pin').focus(); } finally{ nut.disabled=false; nut.textContent=cu; } }
 $('man').onsubmit=e=>{ e.preventDefault(); const p=$('pin').value; if(p.length===6) thuMo($('manMo'),'Đang mở…',()=>goiMay('moVaLay',p)); };
 $('manMat').onclick=()=>thuMo($('manMat'),'Đang mở…',()=>M.moMat());
 $('pin').oninput=e=>{ e.target.value=e.target.value.replace(/\D/g,''); if(e.target.value.length===6) $('man').requestSubmit(); };
@@ -1419,6 +1425,7 @@ document.addEventListener('visibilitychange',()=>{ document.body.classList.toggl
   if(document.hidden){ anLuc=Date.now(); nhoCho(); if(M&&D) M.ghiKhoa({cuoi:Date.now()}); return; }
   if(qua()||(D&&coKhoa()&&D.khoaSau===0&&Date.now()-anLuc>60000)) return khoaMan(); cham0=Date.now(); if(ranh()&&Date.now()-anLuc>5000) tai(true,true); });
 addEventListener('pagehide',()=>{ nhoCho(); });
+if(!M) addEventListener('beforeunload',e=>{ if(choGui.length){ e.preventDefault(); e.returnValue=''; } }); // Trang web không cất được việc đang chờ, nên hỏi trước khi đóng.
 ['pointerdown','keydown'].forEach(k=>addEventListener(k,()=>cham0=Date.now(),true));
 setInterval(()=>{ if(qua()) khoaMan(); },10000);
 setInterval(()=>{ if(ranh()&&!S.chon) tai(true); },60000);
@@ -1434,10 +1441,11 @@ chuaCho(); addEventListener('resize',chuaCho);
 (async()=>{
   veDau(); if(!M) return tai();
   const k=await M.docKhoa().catch(()=>null);
-  if(k&&(k.pin||k.mat)&&k.sau>=0&&(!k.sau||Date.now()-(k.cuoi||0)>k.sau*60000)) return khoaMan();
   const b=k&&await M.docBan().catch(()=>null);
-  if(!b){ troLai(); veDau(); return tai(false); }
-  choGui=(b.cho||[]).filter(v=>Date.now()-v.luc<864e5).map(v=>({...v,nen:true})); // Lần trước app bị tắt khi chưa lưu xong: hiện lại và lưu nốt.
+  choGui=(b&&b.cho||[]).filter(v=>Date.now()-v.luc<25*864e5).map(v=>({...v,nen:true}));
+  if(k&&(k.pin||k.mat)&&k.sau>=0&&(!k.sau||Date.now()-(k.cuoi||0)>k.sau*60000)) return khoaMan();
+  if(!b||!b.dl){ troLai(); veDau(); return tai(false); }
+  // Lần trước app bị tắt khi chưa lưu xong: hiện lại và lưu nốt.
   try{ troLai(); veDau(); docDL(b.dl); CHE=D.cai.che; veDau(); ve(); if(choY) cuon(choY); }catch(e){ D=null; DS=''; choGui=[]; return tai(); }
   M.ghiKhoa({cuoi:Date.now()}); if(choGui.length) await chayHang(); if(!D) return;
   const lan=LAN;

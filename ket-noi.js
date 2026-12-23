@@ -34,7 +34,7 @@ window.LA_APP = true;
   const HIEN = ['Dau', 'Cho', 'Mk', 'Cai', 'Ngoai', 'Nhap'], man = k => { $('app').hidden = true; $('man').hidden = true; $('ghep').hidden = false; HIEN.forEach(x => { $('ghep' + x).hidden = x !== k; }); };
   const xongMan = () => { $('ghep').hidden = true; $('app').hidden = false; $('ghepLoi').textContent = ''; };
   const taiRieng = () => vaoRi || (vaoRi = new Promise((ok, loi) => { const s = document.createElement('script'); s.src = 'so-rieng.js'; s.onload = () => ok(window.RIENG); s.onerror = () => { vaoRi = null; loi(new Error('Chưa tải được app. Kiểm tra mạng rồi thử lại.')); }; document.head.append(s); }));
-  const batRieng = r => { window.RI = r; window.APP_MAY.ghiBan = () => {}; window.APP_MAY.docBan = async () => null; r.khiDoi = () => window.riDoi && window.riDoi(); };
+  const batRieng = r => { window.RI = r; window.APP_MAY.ghiBan = o => (o.cho ? ghiBan({ cho: o.cho }) : xoaBan()).catch(() => {}); r.khiDoi = () => window.riDoi && window.riDoi(); };
   /** Vừa đăng nhập xong: lấy sổ từ Google Drive về, hoặc đưa sổ trên máy lên. */
   async function tuGoogle(r, co) {
     const v = VE; VE = ''; if (!co) { man('Cho'); $('ghepChoT').textContent = 'Đang mở sổ của bạn trong Google Drive…'; }
@@ -93,9 +93,10 @@ window.LA_APP = true;
     });
   }
 
-  let mo1 = null;
+  let mo1 = null, daNgat = false;
   const layMay = async () => { if (!may) { may = await kho('readonly', s => s.get('may')); khoaAes = null; } return may; };
   async function goi(ham, a, lan = 0, san) {
+    if (daNgat) throw new Error('Máy này chưa được ghép.'); // Vừa bị ngắt: không cất lại số liệu, không gửi việc của sổ cũ sang sổ mới. Ghép xong thì trang tự nạp lại.
     if (window.RI) return window.RI.goi(ham, a, san);
     if (!await layMay()) {
       if (LINK) await ghep(); else { if (!mo1) mo1 = vaoSo().then(async x => { if (!x) await batDau(); else if (!$('ghep').hidden) xongMan(); }).finally(() => { mo1 = null; }); await mo1; }
@@ -114,21 +115,23 @@ window.LA_APP = true;
     }
     catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1, san && null); } throw e; }
     if (r.ok) return r.kq;
-    if (r.loi === 'MAY_LA') { may = null; await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep(true).then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
+    if (r.loi === 'MAY_LA') { may = null; daNgat = true; await hangBan.catch(() => {}); await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep(true).then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
     throw new Error(r.loi);
   }
 
   /* ---------- Bản sao đã mã hóa để mở nhanh ---------- */
   const giuBan = () => { try { return localStorage.getItem('giu-ban') !== '0'; } catch (e) { return true; } };
-  const xoaBan = () => kho('readwrite', s => { s.delete('kb'); return s.delete('ban'); }).catch(() => {});
-  async function ghiBan(o) {
-    const k = await docKhoa(); if (!giuBan() || (k && (k.pin || k.mat) && k.sau === 0)) return xoaBan();
+  /* Ghi và xóa bản sao phải đúng thứ tự: lượt ghi trước đó không được đè lên sau khi app đã khóa hoặc đã bị ngắt. */
+  let hangBan = Promise.resolve(); const noiBan = f => hangBan = hangBan.then(f, f);
+  const xoaBan0 = () => kho('readwrite', s => { s.delete('kb'); return s.delete('ban'); }).catch(() => {}), xoaBan = () => noiBan(xoaBan0), ghiBan = o => noiBan(() => ghiBan0(o));
+  async function ghiBan0(o) {
+    if (daNgat) return; const k = await docKhoa(); if (!giuBan()) return xoaBan0(); if (k && (k.pin || k.mat) && k.sau === 0) { if (!o.cho) return xoaBan0(); o = { cho: o.cho }; }
     let kb = await kho('readonly', s => s.get('kb')); if (!kb) { kb = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await kho('readwrite', s => s.put(kb, 'kb')); }
     const iv = crypto.getRandomValues(new Uint8Array(12)), ma = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kb, chu(JSON.stringify(o)));
     await kho('readwrite', s => s.put({ iv, ma }, 'ban'));
   }
   async function docBan() {
-    if (!giuBan() || !await layMay()) return null;
+    if (!giuBan() || (!await layMay() && !await kho('readonly', s => s.get('so')))) return null;
     const [b, kb] = await Promise.all(['ban', 'kb'].map(x => kho('readonly', s => s.get(x)))); if (!b || !kb) return null;
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.iv }, kb, b.ma)));
   }
