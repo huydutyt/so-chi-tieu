@@ -262,7 +262,7 @@ function mToi(){
   const k=kySo(0), xs=sapToi(k.den), tong=xs.reduce((s,x)=>s+x.tien,0), n=3;
   return [dauM('Sắp trả',tong?el('span',{class:'phu so',chu:'giữ sẵn '+so(tong)}):''),...(xs.length?xs.slice(0,n).map(hangToi):[el('div',{class:'trong',chu:'Không có khoản nào hẹn trả tới '+ngayGon(k.den)+'.'})]),xs.length>n?lk(`Xem cả ${xs.length} khoản`,()=>di('gt')):''];
 }
-function mGan(){ const xs=moiTruoc(D.giaoDich).slice(0,4); return [dauM('Gần đây',lk('Xem tất cả',()=>di('gd',{k:0,xem:'ds'}))),...(xs.length?xs.map(g=>hangGd(g,true)):[el('div',{class:'trong'},'Chưa có giao dịch. ',lk('Kết nối iPhone',()=>{ S.moC='Kết nối iPhone'; di('cai'); }))])]; }
+function mGan(){ const xs=moiTruoc(D.giaoDich).slice(0,4); return [dauM('Gần đây',lk('Xem tất cả',()=>di('gd',{k:0,xem:'ds'}))),...(xs.length?xs.map(g=>hangGd(g,true)):[el('div',{class:'trong'},'Chưa có giao dịch. ',ri()?lk('Nối ngân hàng',()=>di('nt')):lk('Kết nối iPhone',()=>{ S.moC='Kết nối iPhone'; di('cai'); }))])]; }
 function mTuan(){
   const t=thu7(D.nay), hai=cong(D.nay,-t), tong=khoangChi(hai,D.nay), ng=[0,1,2,3,4,5,6].map(i=>{ const n=cong(hai,i); return {n,t:khoangChi(n,n)}; }), max=Math.max(1,...ng.map(x=>x.t)), a=cong(hai,-7), z=cong(hai,-1), dong=[], du=dauTien().slice(0,10)<=a;
   if(du){ const c=tongCua(trong(a,cong(D.nay,-7)+bayGio().slice(10)),'chi'), l=tong-c; dong.push('Tới giờ này tuần trước: '+so(c)+(l?', tuần này '+(l>0?'nhiều hơn ':'ít hơn ')+so(Math.abs(l)):'')+'.'); const top=theoNhom(trong(a,z),'chi')[0]; if(top) dong.push(`Cả tuần trước ${so(khoangChi(a,z))}, nhiều nhất là ${top.ten} (${so(top.t)}).`); }
@@ -282,7 +282,7 @@ function tGd(){
   const loc1=()=>{ const o=(nhan,gt,ds,f)=>{ const e=el('select',{class:'nhapo'},el('option',{value:'',chu:'Tất cả'}),...ds.map(([g,t])=>el('option',{value:g,chu:t}))); e.value=gt||''; e.onchange=()=>{ f(e.value||null); S.them=60; ve(); }; return el('label',{class:'ten'},nhan,e); };
     hop(el('h2',{chu:'Lọc giao dịch'}),o('Nhóm',S.nhom,[...co,...khac].map(n=>[n,n]),v=>S.nhom=v),ng.length?o('Trả từ',S.nguon,ng.map(n=>[n,tenNguon(n)]),v=>S.nguon=v):'',nh.length?o('Nhãn',S.nhan,nh.map(n=>[n,'#'+n]),v=>S.nhan=v):'',S.xem==='ds'?lk('Chọn nhiều khoản để đổi nhóm hoặc gắn nhãn',()=>{ dongHop(); S.chon=new Set(); ve(); }):'',el('div',{class:'doi'},el('button',{class:'nut',chu:'Bỏ lọc',onclick:()=>{ Object.assign(S,{loai:null,nhom:null,nguon:null,nhan:null}); dongHop(); ve(); }}),el('button',{class:'nut sang',chu:'Xem',onclick:dongHop}))); };
   const hangL=can&&!loc?el('button',{class:'lk vg',chu:can+' khoản cần xếp nhóm',onclick:()=>{ S.nhom=CHUA; ve(); }}):'';
-  const than=S.xem==='lich'?lich(k,xs):S.xem==='noi'?noiChi(xs):el('div',{},xs.length?theoNgay(xs):el('div',{class:'trong',chu:D.giaoDich.length?'Không có giao dịch nào phù hợp.':'Chưa có giao dịch. Mở Cài đặt, mục Kết nối iPhone để bắt đầu.'}),S.chon?thanhChon(xs):'');
+  const than=S.xem==='lich'?lich(k,xs):S.xem==='noi'?noiChi(xs):el('div',{},xs.length?theoNgay(xs):el('div',{class:'trong',chu:D.giaoDich.length?'Không có giao dịch nào phù hợp.':ri()?'Chưa có giao dịch. Bấm dấu cộng để ghi khoản đầu tiên.':'Chưa có giao dịch. Mở Cài đặt, mục Kết nối iPhone để bắt đầu.'}),S.chon?thanhChon(xs):'');
   return S.xem==='lich'?[dau,tom,hangL,than]:[el('div',{class:'hep'},dau,tom,hangL,than)];
 }
 /* Bảng nhóm chi theo từng tháng, tháng mới nhất đứng đầu. Chạm một ô để xem đúng các khoản đó. */
@@ -822,7 +822,7 @@ const CO_THU = new Set(['Vietcombank','VPBank','ACB','TPBank','Timo','Cake']);
 const NH_RI = [...NH_AN,['timo','Timo','Timo'],['cake','Cake','Cake']];
 function tNtRieng(){
   const r=ri(), t=r.tt, ten=NH_RI.filter(x=>NH.has(x[0])).map(x=>x[2]), coThu=ten.filter(x=>CO_THU.has(x)), khung=(...x)=>[el('div',{class:'hep',style:'display:grid;gap:22px;margin-top:14px;max-width:560px'},...x)], chan=(...x)=>el('div',{class:'hang',style:'gap:4px 22px;margin-top:6px'},...x);
-  const tayC=()=>el('section',{style:'margin-top:8px'},hangV('ds','Nhập sao kê','Tệp Excel, PDF hoặc CSV tải từ app ngân hàng',chonSaoKe,true),hangV('cong','Dán tin nhắn ngân hàng','Chép tin báo số dư rồi dán vào',moDan)), g=laAndroid?'an':KM;
+  const tayC=()=>el('section',{style:'margin-top:8px'},hangV('ds','Nhập sao kê','Tệp Excel, PDF hoặc CSV tải từ app ngân hàng',chonSaoKe,true),hangV('cong','Dán tin nhắn ngân hàng','Chép tin báo số dư rồi dán vào',moDan)), g=KM;
   const dang=t.thu||t.hop&&(D.baoCuoi||BN>9);
   if(dang&&BN!==1&&BN!==2&&!(BN>=11)) return khung(el('div',{class:'kqM'},ic('xong'),el('div',{},el('b',{chu:'App đang tự ghi'}),phu((D.baoCuoi?'Khoản gần nhất '+lucGon(D.baoCuoi)+'. ':'Chưa có khoản nào mới. ')+chuTT(t)+'.'))),
     el('div',{class:'hang'},el('button',{class:'nut',disabled:t.tt==='dang',chu:'Lấy giao dịch mới',onclick:dongBoTay}),el('button',{class:'nut',chu:'Thêm ngân hàng hoặc cách khác',onclick:()=>buocNT(1)})),
@@ -835,7 +835,7 @@ function tNtRieng(){
   const nhanC=g!=='cu'&&(g==='an'||TAT)?el('div',{class:'viec doc',style:'margin:0'},el('div',{},el('b',{chu:'Đọc thông báo ngân hàng'}),phu(g==='an'?'Dùng được cho mọi ngân hàng. Cần cài thêm một app miễn phí, khoảng 3 lần bấm.':'Dùng được cho mọi ngân hàng. Thêm một phím tắt, khoảng 2 lần bấm.')),el('button',{class:'nut sang',chu:'Nối',onclick:()=>batHop()})):'';
   const chua=ten.filter(x=>!CO_THU.has(x));
   return khung(el('div',{},phu('Bước 2 trên 2'),el('h2',{style:'margin-top:2px',chu:thu||nhanC?'Chọn cách nối':'Thêm bằng sao kê'})),...(g==='an'?[nhanC,thu]:[thu,nhanC]),
-    !nhanC&&chua.length?phu(`${chua.join(', ')} không gửi email cho từng giao dịch${g==='cu'?', và iPhone này chưa cho app đọc thông báo':''}. Bạn tải sao kê mỗi tuần hoặc mỗi tháng rồi nhập vào, app tự bỏ khoản trùng.`):'',tayC(),chan(lk('Chọn lại ngân hàng',()=>buocNT(1)),lk('Máy tôi là loại khác',()=>chonMay(()=>buocNT(2)))));
+    !nhanC&&chua.length?phu(`${chua.join(', ')} không gửi email cho từng giao dịch${g==='cu'?', và iPhone này chưa cho app đọc thông báo':''}. Bạn tải sao kê mỗi tuần hoặc mỗi tháng rồi nhập vào, app tự bỏ khoản trùng.`):'',tayC(),chan(lk('Chọn lại ngân hàng',()=>buocNT(1)),laAndroid?'':lk('Máy tôi là loại khác',()=>chonMay(()=>buocNT(2)))));
 }
 const chonMay = f => hop(el('h2',{chu:'Bạn dùng máy nào?'}),...[['an','Android','Samsung, Xiaomi, Oppo, Vivo…'],['moi','iPhone 11 trở lên','Kể cả iPhone SE 2020'],['cu','iPhone đời cũ hơn','iPhone XS, XR, X, 8…']].map(([k,t,p])=>el('button',{class:'h',onclick:()=>{ KM=k; dongHop(); f(); }},el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:t}),phu(p)),ic('toi'))));
 async function batHop(){ if(!ri().tt.mail) return hop(el('h2',{chu:'Đăng nhập Google trước'}),phu('Thông báo ngân hàng được gửi vào một hộp nhận nằm trong Google của chính bạn, nên không đi qua ai khác.'),el('div',{class:'doi'},el('button',{class:'nut',chu:'Để sau',onclick:dongHop}),el('button',{class:'nut sang',chu:'Đăng nhập Google',onclick:()=>{ BN=11; luuNho('bn',11); ri().dangNhap(undefined,{viec:'hop'}); }}))); buocNT(11); }
