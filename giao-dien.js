@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '17, ngày 23/12';
+const PHIEN_BAN = '18, ngày 23/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const TAT = ''; // Link iCloud của phím tắt dùng chung, không chứa mã của ai.
@@ -154,7 +154,7 @@ function sapToi(den){
 /* ---------- Khung trang ---------- */
 let TR='hom', S={k:0,xem:'ds',nhom:null,nguon:null,nhan:null,noi:null,ngay:null,them:60,chon:null,thang:null,ngayT:null,bang:false,kieu:null,loai:null};
 const TRANG=[['hom','Hôm nay','nha'],['gd','Giao dịch','ds'],['ct','Chi tiêu','tron'],['kh','Ngân sách','kh'],['vi','Ví','vi'],['gt','Sắp trả','lich']];
-const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi',dt:'Chi tiêu',bc:'Chi tiêu',nl:'Chi tiêu',db:'Dự báo',nha:'Cả nhà',nt:'Nối thông báo'}, THUOC={noi:'gd',dt:'ct',bc:'ct',nl:'ct',db:'gt'};
+const TEN_TR={...Object.fromEntries(TRANG),khac:'Mục khác',cai:'Cài đặt',noi:'Nơi chi',dt:'Chi tiêu',bc:'Chi tiêu',nl:'Chi tiêu',db:'Dự báo',nha:'Cả nhà',nt:'Tự ghi'}, THUOC={noi:'gd',dt:'ct',bc:'ct',nl:'ct',db:'gt'};
 function di(t,o={},cu){ if(!TEN_TR[t]) t='hom'; TR=t; Object.assign(S,{kieu:null,loai:null,nhom:null,nguon:null,nhan:null,ngay:null,them:60,chon:null,thang:null,bang:false},o); veDau(); if(D) ve(); cuon(0); if(!cu) try{ google.script.history.push(null,null,t); }catch(e){} }
 try{ google.script.history.setChangeHandler(e=>{ if(D) di(e.location.hash||'hom',{},true); }); }catch(e){}
 function veDau(){
@@ -218,7 +218,7 @@ function heroHom(){
   }
   const ds=trong(k.tu,k.den), chi=tongCua(ds,'chi'), cho=D.coSoDu;
   o.append(el('div',{class:'dan',chu:theoThang(k)?'Đã tiêu trong tháng này':'Đã tiêu từ '+ngayGon(k.tu)}),soTo(chi),el('div',{class:'dan'},soSanh(0)));
-  if(!cho) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:'Nhập số dư tài khoản',onclick:suaSoDu}),el('span',{class:'phu',style:'max-width:34em',chu:'Để tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.'})));
+  if(!cho&&!(D.nha&&D.nha.nhan&&D.giaoDich.length<3)) o.append(el('div',{style:'margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center'},el('button',{class:'nut sang',chu:'Nhập số dư tài khoản',onclick:suaSoDu}),el('span',{class:'phu',style:'max-width:34em',chu:'Để tính bạn còn tiêu được bao nhiêu mỗi ngày tới '+lanSau(k)+'.'})));
   return o;
 }
 function soSanh(i){ const k=kySo(i), t=kyTruoc(i), c=khoangChi(k.tu,k.den), K=theoThang(k)?'tháng':'kỳ'; if(!t) return `Chưa đủ số liệu để so với ${K} trước.`; const a=tongCua(t.ds,'chi'), l=c-a, e=el('span',{},(t.nay?`Cùng lúc này ${K} trước tiêu `:`${K[0].toUpperCase()+K.slice(1)} trước tiêu `)); e.append(el('span',{class:'so',chu:so(a)}),l?`, ${t.nay?K+' này':K+' đó'} ${l>0?'nhiều hơn ':'ít hơn '}`:', bằng nhau',l?el('b',{class:'so'+(l>0?' vg':''),chu:so(Math.abs(l))}):'','.'); return e; }
@@ -690,29 +690,66 @@ let daChao=false;
 function chaoNha(){
   const n=D&&D.nha; if(daChao||!LA_APP||!n||n.chu||n.chon||$('hop').open||$('bieu').open||!$('man').hidden) return; daChao=true;
   let gop=true; const chu=n.chuTen||'chủ sổ', loi=el('div',{class:'loi',role:'alert',hidden:true}), nut=el('button',{class:'nut sang',chu:'Bắt đầu',onclick:async()=>{ if(await lamHop(nut,loi,()=>lam('luuChia',gop))) dongHop(); }});
-  hop(el('h2',{chu:'Chào '+n.ten}),el('p',{chu:'Đây là sổ riêng của bạn. Trong app, người khác trong nhà không xem được từng khoản bạn ghi.'}),el('p',{chu:`Sổ nằm trong Google của ${chu}, nên ${chu} mở bảng tính ra thì vẫn đọc được.`}),congTac('Góp tổng chi của tôi vào trang Cả nhà',true,v=>gop=v,cauGop),loi,nut);
+  hop(el('h2',{chu:'Chào '+n.ten}),el('p',{chu:`Đây là sổ riêng của bạn. Sổ nằm trong Google của ${chu}, nên ngoài bạn ra chỉ ${chu} mở bảng tính là đọc được.`}),congTac('Góp tổng chi của tôi vào trang Cả nhà',true,v=>gop=v,'Người nhà chỉ thấy tổng từng nhóm, không thấy bạn mua gì, ở đâu.'),loi,nut);
 }
 const laAndroid = /Android/.test(navigator.userAgent), laIOS = /iPhone|iPad/.test(navigator.userAgent);
-let anBuoc=false; try{ anBuoc=localStorage.getItem('an-buoc')==='1'; }catch(e){}
-/* Các bước đầu, chỉ hiện khi còn việc chưa làm. */
+/* Mỗi lần chỉ nhắc một việc, bấm một nút là làm. Bấm Để sau thì thôi nhắc việc đó. */
+let boB=new Set(); try{ boB=new Set(JSON.parse(localStorage.getItem('bo-buoc')||'[]')); }catch(e){}
+const luuNho = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 function buocDau(){
-  if(anBuoc||!D.nha||(D.nha.chu&&D.giaoDich.length>=3)) return '';
-  const ds=[[D.may.length>0,'Đưa app vào điện thoại','Quét một mã là xong',ghepMoi,!LA_APP],[!!D.baoCuoi,'Nối thông báo ngân hàng','Để app tự ghi mỗi khi có giao dịch',()=>D.nha.nhan?di('nt'):di('cai'),!laAndroid&&(LA_APP||!D.nha.nhan)],[D.coSoDu,'Nhập số dư tài khoản','Để biết còn tiêu được bao nhiêu',suaSoDu,true],[coKhoa(),'Đặt mã PIN','Để người cầm máy không xem được sổ',()=>moDatPin(),true],[false,'Đưa app ra màn hình chính','Mở nhanh như app thường',()=>M.caiApp(),!!(M&&M.coCai&&M.coCai())]].filter(x=>x[4]);
-  if(ds.every(x=>x[0])) return '';
-  return el('section',{class:'khung',style:'margin-top:28px;gap:4px'},el('div',{class:'dauM',style:'margin:0'},el('h2',{chu:'Bắt đầu'}),lk('Ẩn',()=>{ anBuoc=true; try{ localStorage.setItem('an-buoc','1'); }catch(e){} ve(); })),...ds.map(([xong,ten,mo,f])=>el('button',{class:'h','aria-pressed':String(xong),disabled:xong,onclick:f},el('span',{class:'tich'},ic('xong')),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:ten}),phu(xong?'Đã xong':mo)),xong?'':ic('toi'))));
+  const n=D.nha; if(!n||!n.nhan) return '';
+  const x=[['app',!LA_APP&&!D.may.length,'Đưa app vào điện thoại','Quét một mã là xong.','Lấy mã',ghepMoi],['nt',LA_APP&&!D.baoCuoi&&!(KM==='cu'),'Để app tự ghi chi tiêu',laAndroid?'Nối ngân hàng một lần, 3 lần bấm.':'Nối ngân hàng một lần, sau đó không phải nhập gì.','Nối ngay',()=>di('nt')],['pin',LA_APP&&!coKhoa()&&D.giaoDich.length>0,'Đặt mã PIN','Để người cầm máy không xem được sổ.','Đặt mã',()=>moDatPin()],['cai',!!(M&&M.coCai&&M.coCai()),'Đưa app ra màn hình chính','Lần sau mở nhanh hơn.','Thêm',()=>M.caiApp()]].find(x=>x[1]&&!boB.has(x[0]));
+  return x?el('div',{class:'viec dauB'},el('div',{},el('b',{chu:x[2]}),phu(x[3]),lk('Để sau',()=>{ boB.add(x[0]); luuNho('bo-buoc',[...boB]); ve(); })),el('button',{class:'nut sang',chu:x[4],onclick:x[5]})):'';
 }
-let NHAN=null;
-const mucNt = () => [phu('Để app tự ghi mỗi khi có giao dịch.'),el('div',{},el('button',{class:'nut',chu:'Xem các bước',onclick:()=>di('nt')}))];
+/* Safari từ iOS 26 luôn báo là "OS 18_6" trở lên, nên số nhỏ hơn chắc chắn là máy chưa cập nhật. */
+const iosCu = (()=>{ const m=navigator.userAgent.match(/iPhone OS (\d+)_(\d+)/); return !!m&&(+m[1]<18||(+m[1]===18&&+m[2]<6)); })();
+let NHAN=null, KM=laAndroid?'an':iosCu?'cu':'moi', NH=new Set(), BN=0, choNT=0; try{ NH=new Set(JSON.parse(localStorage.getItem('nh')||'[]')); BN=+localStorage.getItem('bn')||0; }catch(e){}
+const mucNt = () => [phu('Nối một lần, sau đó không phải nhập gì.'),el('div',{},el('button',{class:'nut',chu:D.baoCuoi?'Xem':'Nối ngay',onclick:()=>di('nt')})),el('div',{},lk('Đổi mã nhận',async()=>{ try{ NHAN=await goi('layNhan',true); BN=1; try{ localStorage.setItem('bn',1); }catch(e){} di('nt'); bao('Đã đổi mã. Hãy nối lại.'); }catch(e){ bao(e.message); } }))];
+/* Tên gói trên Google Play, tên app và tên hiện trên nút. Tệp cài cho Android chỉ đọc thông báo của những app được chọn ở đây. */
+const NH_AN=[['com.VCB','VCB Digibank','Vietcombank'],['vn.com.techcombank.bb.app','Techcombank Mobile','Techcombank'],['com.mbmobile','MB Bank','MB Bank'],['com.vnpay.bidv','BIDV SmartBanking','BIDV'],['com.vietinbank.ipay','VietinBank iPay','VietinBank'],['com.vnpay.Agribank3g','Agribank Plus','Agribank'],['com.vnpay.vpbankonline','VPBank NEO','VPBank'],['mobile.acb.com.vn','ACB ONE','ACB'],['com.tpb.mb.gprsandroid','TPBank Mobile','TPBank'],['com.sacombank.ewallet','Sacombank Pay','Sacombank'],['com.vib.myvib2','MyVIB','VIB'],['com.mservice.momotransfer','MoMo','MoMo'],['vn.com.vng.zalopay','ZaloPay','ZaloPay']];
+/* Tệp cài cho MacroDroid: có thông báo của app đã chọn thì gửi tên app, tiêu đề và nội dung về sổ. */
+function tepMacro(nhan,goi){
+  const so=()=>Math.floor(Math.random()*9e15)+1, chung={disableLogging:false,m_comment:'',m_constraintList:[],m_isDisabled:false,m_isOrCondition:false};
+  return JSON.stringify({globalVariables:[],macro:{exportedActionBlocks:[],isActionBlock:false,isExtra:false,isFavourite:false,lastEditedTimestamp:Date.now(),localVariables:[],m_GUID:so(),m_category:'Sổ chi tiêu',m_completed:true,m_constraintList:[],m_description:'Gửi thông báo ngân hàng vào Sổ chi tiêu.',m_descriptionOpen:false,m_enabled:true,m_excludeLog:false,m_headingColor:-11382190,m_isOrCondition:false,m_name:'Sổ chi tiêu',
+    m_triggerList:[{enableRegex:false,ignoreCase:true,m_applicationNameList:goi.map(x=>x[1]),m_exactMatch:false,m_excludeApps:false,m_excludes:false,m_ignoreOngoing:true,m_option:0,m_packageNameList:goi.map(x=>x[0]),m_soundOption:0,m_supressMultiples:true,m_textContent:'',matchOptionMessage:0,matchOptionTitle:0,separateTitleAndMessage:false,m_SIGUID:so(),m_classType:'NotificationTrigger',...chung}],
+    m_actionList:[{requestConfig:{allowAnyCertificate:false,basicAuthEnabled:false,basicAuthPassword:'',basicAuthUsername:'',blockNextAction:false,clientCertEnabled:false,contentBodyDynamicFileName:'',contentBodyFileDisplayName:'',contentBodyFileUri:'',contentBodyFolderDisplayName:'',contentBodyFolderUri:'',contentBodySource:0,contentBodyText:'SCT\n{not_app_name}\n{not_title}\n{notification}\n~~~\n{not_text_big}',contentType:'text/plain',followRedirects:true,headerParams:[],localFileUri:'',prettifyJson:false,queryParams:[],requestTimeOutSeconds:30,requestType:1,saveResponseFileName:'',saveResponseFolderPathDisplayName:'',saveResponseFolderPathUri:'',saveResponseType:0,saveReturnCodeToVariable:false,saveReturnHeadersToVariable:false,urlToOpen:nhan,useLocalFileUri:false,useStaticContentBodyFile:true},m_SIGUID:so(),m_classType:'HttpRequestAction',...chung}]},macroExportVersion:1});
+}
+const buocNT = n => { BN=n; try{ localStorage.setItem('bn',n); }catch(e){} ve(); cuon(0); };
 function tNt(){
-  const n=D.nha, chu=n.chu?'người chia sẻ app':n.chuTen||'chủ sổ'; if(!n.nhan) return tCai();
+  const n=D.nha, chu=n.chu?'':n.chuTen||'chủ sổ'; if(!n.nhan) return tCai();
   if(!NHAN) goi('layNhan').then(x=>{ NHAN=x; if(TR==='nt') ve(); }).catch(e=>bao(e.message));
-  const tt=el('div',{class:'kqM'+(D.baoCuoi?'':' thieu')},ic(D.baoCuoi?'xong':'bao'),el('div',{},el('b',{chu:D.baoCuoi?'Đang nhận thông báo':'Chưa nhận thông báo nào'}),phu(D.baoCuoi?'Lần gần nhất '+lucGon(D.baoCuoi)+'.':'Làm các bước dưới đây một lần.')));
-  const o=el('input',{class:'nhapo kin',style:'margin-top:10px',readonly:true,'aria-label':'Mã nhận'}); o.value=NHAN?NHAN.nhan:'';
-  const b=(...x)=>el('li',{},...x), nutD=(chu,f)=>el('div',{style:'margin-top:10px'},el('button',{class:'nut',chu,onclick:f}));
-  return [el('div',{class:'hep',style:'display:grid;gap:24px;margin-top:12px'},tt,
-    laAndroid?phu('Trên Android, app chưa tự đọc được thông báo ngân hàng. Bạn bấm dấu cộng để ghi tay, app vẫn tự xếp nhóm.'):!NHAN?el('div',{class:'xuong'},el('i'),el('i')):!(NHAN.tat||TAT)?phu(n.chu?'Phím tắt chung chưa sẵn sàng. Trong lúc chờ, bạn bấm dấu cộng để ghi tay.':`${chu[0].toUpperCase()+chu.slice(1)} chưa gửi phím tắt lên. Nhắc ${chu} làm mục Phím tắt cho người nhà trên trang web. Trong lúc chờ, bạn bấm dấu cộng để ghi tay.`):
-    el('ol',{class:'buoc',style:'gap:22px'},b('Chép mã nhận của bạn.',nutD('Chép mã nhận',()=>chepChu(o,NHAN.nhan,'Đã chép mã nhận')),o),b('Thêm phím tắt. Khi máy hỏi, dán mã vừa chép.',el('div',{style:'margin-top:10px'},el('a',{class:'nut',href:NHAN.tat||TAT,target:'_blank',rel:'noopener noreferrer',chu:'Mở phím tắt'}))),b('Mở phím tắt vừa thêm. Ở phần Thông báo trên cùng, chọn app ngân hàng của bạn rồi bật công tắc.'),b('Xong. Giao dịch kế tiếp sẽ tự hiện trong app.')),
-    phu('Cần iPhone chạy iOS 27 trở lên. Mã nhận chỉ gửi thêm được giao dịch vào sổ của bạn, không xem được gì. Đừng gửi mã cho người khác.'),NHAN?el('div',{},lk('Đổi mã nhận',async()=>{ try{ NHAN=await goi('layNhan',true); ve(); bao('Đã đổi. Hãy dán mã mới vào phím tắt.'); }catch(e){ bao(e.message); } })):'')];
+  const khung=(...x)=>[el('div',{class:'hep',style:'display:grid;gap:22px;margin-top:14px;max-width:560px'},...x)], chan=(...x)=>el('div',{class:'hang',style:'gap:4px 22px;margin-top:6px'},...x);
+  const khac=()=>lk('Máy tôi là loại khác',()=>hop(el('h2',{chu:'Bạn dùng máy nào?'}),...[['an','Android','Samsung, Xiaomi, Oppo, Vivo…'],['moi','iPhone 11 trở lên','Kể cả iPhone SE 2020'],['cu','iPhone đời cũ hơn','iPhone XS, XR, X, 8…']].map(([k,t,p])=>el('button',{class:'h',onclick:()=>{ KM=k; dongHop(); buocNT(0); }},el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:t}),phu(p)),ic('toi')))));
+  if(D.baoCuoi&&(!BN||BN>(KM==='an'?3:2))) return khung(el('div',{class:'kqM'},ic('xong'),el('div',{},el('b',{chu:'App đang tự ghi'}),phu('Thông báo gần nhất '+lucGon(D.baoCuoi)+'.'))),laAndroid?phu('Nếu có lúc app ngừng tự ghi, vào Cài đặt của máy, mục Pin của MacroDroid, chọn Không hạn chế.'):'',chan(lk('Cài lại trên máy này',()=>buocNT(-1)),lk('Thông báo chưa đọc được',moLa)));
+  if(!NHAN) return khung(el('div',{class:'xuong'},el('i'),el('i')));
+  const tay=()=>el('div',{class:'viec',style:'margin:0'},el('div',{},el('b',{chu:'Dán tin nhắn ngân hàng'}),phu('Chép tin báo số dư rồi dán vào, app tự đọc và ghi.')),el('button',{class:'nut sang',chu:'Dán tin',onclick:moDan}));
+  if(KM==='cu') return khung(el('h2',{chu:'iPhone này chưa tự ghi được'}),phu('Apple chỉ cho đọc thông báo từ iOS 27. iPhone 11 trở lên thì vào Cài đặt, Cài đặt chung, Cập nhật phần mềm rồi quay lại đây. Máy cũ hơn thì ghi bằng cách dưới.'),tay(),phu('Hoặc bấm dấu cộng, gõ số tiền và vài chữ, app tự xếp nhóm.'),
+    el('details',{},el('summary',{chu:'Tự ghi qua tin nhắn SMS, cần làm nhiều bước'}),el('ol',{class:'buoc',style:'margin-top:12px'},...['Bật SMS báo số dư trong app ngân hàng. Dịch vụ này thường mất phí, và có ngân hàng chỉ nhắn cho khoản lớn.','Bấm Chép mã nhận ở dưới.','Mở app Phím tắt, thẻ Tự động hóa, bấm dấu cộng, chọn Tin nhắn. Ô Tin nhắn có chứa gõ VND. Chọn Chạy ngay lập tức.','Thêm tác vụ Lấy nội dung của URL, dán mã nhận vào ô URL.','Mở rộng tác vụ: Phương thức là POST, Nội dung yêu cầu là JSON, thêm trường Văn bản tên noi_dung, giá trị là Đầu vào phím tắt. Bấm Xong.'].map(t=>el('li',{chu:t}))),el('div',{style:'margin-top:12px'},el('button',{class:'nut',chu:'Chép mã nhận',onclick:()=>chepNhan('Đã chép mã nhận')}))),chan(khac()));
+  const tat=NHAN.tat||TAT; if(KM==='moi'&&!tat) return khung(el('h2',{chu:'Sắp xong'}),phu(chu?`Còn thiếu phím tắt do ${chu} chuẩn bị. Nhắc ${chu} mở trang Cả nhà trên web để làm. Trong lúc chờ, bạn ghi bằng cách dưới.`:'Phím tắt chung chưa sẵn sàng. Trong lúc chờ, bạn ghi bằng cách dưới.'),tay(),chan(khac()));
+  const cai=()=>{ const g=NH_AN.filter(x=>NH.has(x[0])); if(!g.length) return bao('Hãy chọn ngân hàng bạn dùng'); const u=URL.createObjectURL(new Blob([tepMacro(NHAN.nhan,g)],{type:'application/octet-stream'})); el('a',{href:u,download:'So_chi_tieu.macro'}).click(); setTimeout(()=>URL.revokeObjectURL(u),60000); buocNT(3); };
+  const mo=(chu,href,f)=>el('a',{class:'nut sang',href,target:/^https/.test(href)?'_blank':null,rel:'noopener noreferrer',chu,onclick:f}), k=Math.max(1,BN);
+  const ds=KM==='an'?[['Cài MacroDroid','App miễn phí, giúp chuyển thông báo ngân hàng vào sổ.',mo('Mở Google Play','https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid',()=>setTimeout(()=>buocNT(2),600)),'Đã cài rồi'],
+      ['Bạn dùng ngân hàng nào?','Chỉ thông báo của các app bạn chọn được đọc.',el('div',{class:'hang',role:'group','aria-label':'Ngân hàng và ví'},...NH_AN.map(x=>el('button',{type:'button',class:'chip','aria-pressed':String(NH.has(x[0])),chu:x[2],onclick:()=>{ NH.has(x[0])?NH.delete(x[0]):NH.add(x[0]); luuNho('nh',[...NH]); ve(); }}))),el('button',{class:'nut sang',chu:'Cài vào MacroDroid',onclick:cai})],
+      ['Mở tệp vừa tải, bấm lưu','Bấm So_chi_tieu.macro ở thanh thông báo. MacroDroid mở ra, bấm nút lưu, rồi cho phép đọc thông báo.',el('button',{class:'nut sang',chu:'Tôi làm xong rồi',onclick:()=>buocNT(4)}),lk('Tải lại tệp',cai)]]
+    :[['Thêm phím tắt','Bấm nút dưới. Khi máy hỏi mã thì giữ vào ô, chọn Dán, rồi bấm Thêm phím tắt.',mo('Mở phím tắt',tat,()=>{ chepNhan('Đã chép mã, chỉ cần dán'); setTimeout(()=>buocNT(2),900); })],
+      ['Bật lên','Mở phím tắt vừa thêm, bấm vào phần Thông báo, chọn app ngân hàng của bạn rồi bật công tắc.',mo('Mở app Phím tắt','shortcuts://'),el('button',{class:'nut',chu:'Tôi làm xong rồi',onclick:()=>buocNT(3)}),lk('Chép lại mã',()=>chepNhan('Đã chép mã'))]];
+  if(k>ds.length){ if(!choNT) choNT=setInterval(()=>{ if(TR!=='nt'||(D&&D.baoCuoi)){ clearInterval(choNT); choNT=0; return; } if(!document.hidden) tai(true); },20000);
+    return khung(el('h2',{chu:'Đang chờ giao dịch đầu tiên'}),phu('Khi ngân hàng báo có tiền ra hoặc vào, khoản đó tự hiện trong app. Bạn cứ dùng bình thường.'),KM==='an'?phu('Để máy không tắt MacroDroid: vào Cài đặt của máy, mục Pin của MacroDroid, chọn Không hạn chế.'):'',el('div',{},el('button',{class:'nut sang',chu:'Về trang Hôm nay',onclick:()=>di('hom')})),chan(lk('Làm lại các bước',()=>buocNT(1)),lk('Thông báo chưa đọc được',moLa))); }
+  const [ten,mt,...nut]=ds[k-1];
+  return khung(el('div',{},phu(`Bước ${k} trên ${ds.length}`),el('h2',{style:'margin-top:2px',chu:ten})),phu(mt),...nut.map(x=>el('div',{},typeof x==='string'?lk(x,()=>buocNT(k+1)):x)),chan(k>1?lk('Bước trước',()=>buocNT(k-1)):'',khac()));
+}
+async function chepNhan(tb){ try{ await navigator.clipboard.writeText(NHAN.nhan); bao(tb); }catch(e){ const o=el('input',{class:'nhapo',readonly:true,'aria-label':'Mã nhận'}); o.value=NHAN.nhan; hop(el('h2',{chu:'Chép mã nhận'}),phu('Giữ vào ô, chọn tất cả rồi chép. Đừng gửi mã này cho ai.'),o,nutDong()); } }
+/* Dán một tin nhắn ngân hàng, cho máy không tự gửi được. */
+function moDan(){
+  const o=el('textarea',{rows:5,maxlength:2000,placeholder:'Ví dụ: TK 0123xxx456 -45,000VND luc 08:15 23/12/2026. SD 1,200,000VND. ND an sang','aria-label':'Tin nhắn ngân hàng'}), loi=el('div',{class:'loi',role:'alert',hidden:true}); o.oninput=()=>{ loi.hidden=true; };
+  const luu=el('button',{class:'nut sang',chu:'Ghi vào sổ',onclick:async()=>{ const cu=new Set(D.giaoDich.map(g=>g.id)); if(await lamHop(luu,loi,()=>lam('danTin',o.value),'Đang đọc…')){ dongHop(); const g=D.giaoDich.find(x=>!cu.has(x.id)); bao(g?`Đã ghi ${so(g.tien)}, nhóm ${g.nhom}`:'Đã ghi',g?'Xem':'',()=>mo(g)); } }});
+  hop(el('h2',{chu:'Dán tin nhắn ngân hàng'}),phu('Chép cả tin báo biến động số dư rồi dán vào đây. App đọc số tiền, ngày giờ, nội dung và tự xếp nhóm.'),o,navigator.clipboard&&navigator.clipboard.readText?el('div',{},el('button',{class:'chip',chu:'Dán từ bộ nhớ tạm',onclick:async()=>{ try{ o.value=(await navigator.clipboard.readText()).slice(0,2000); loi.hidden=true; }catch(e){ o.focus(); bao('Hãy giữ vào ô rồi chọn Dán'); } }})):'',loi,el('div',{class:'doi nutluu'},el('button',{class:'nut',chu:'Hủy',onclick:dongHop}),luu));
+}
+/* Ngân hàng lạ: xem mẫu đã che số để biết app không đọc được chỗ nào. */
+async function moLa(){
+  let ds; try{ ds=await goi('layLa'); }catch(e){ return bao(e.message); }
+  const chu=ds.map(x=>x.chu).join('\n'), o=el('textarea',{rows:8,readonly:true,'aria-label':'Mẫu thông báo'}); o.value=chu;
+  hop(el('h2',{chu:'Thông báo chưa đọc được'}),phu(ds.length?'Mọi chữ số đã được che, nhưng có thể còn tên người. Xem lại trước khi gửi cho người khác nhờ xem giúp.':'Chưa có thông báo nào bị bỏ qua.'),ds.length?o:'',el('div',{class:'doi'},el('button',{class:'nut',chu:'Đóng',onclick:dongHop}),ds.length?el('button',{class:'nut sang',chu:'Chép mẫu',onclick:()=>chepChu(o,chu,'Đã chép mẫu')}):''));
 }
 /* ---------- Biểu đồ cột ---------- */
 function cot(xs,loai,W){
@@ -833,7 +870,7 @@ function tCai(){
     cum('Nhóm','Màu, hình và từ khóa tự xếp',el('div',{class:'hang'},...nhom('chi')),phu('Khoản thu'),el('div',{class:'hang'},...nhom('thu')),phu('Không tính vào thu chi'),el('div',{class:'hang'},...nhom('bo_qua')),el('div',{},el('button',{class:'chip vien',chu:'Thêm nhóm',onclick:()=>suaNhom()}))),
     cum('Luật tự xếp',D.luat.length?D.luat.length+' luật':'Chưa có luật nào',el('div',{},el('button',{class:'chip vien',chu:'Thêm luật',onclick:()=>suaLuat()})),...(D.luat.length?D.luat.map(l=>el('button',{class:'h'+(l.bat?'':' tat'),onclick:()=>suaLuat(l)},oIc(l.nhom),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:(l.chu?'Có chữ “'+l.chu+'”':'Mọi khoản '+l.loai)+(l.tu||l.den?(l.chu?', ':' ')+(l.tu&&l.den?'từ '+so(l.tu)+' đến '+so(l.den):l.tu?'từ '+so(l.tu):'tới '+so(l.den)):'')}),phu('Xếp vào '+l.nhom+(l.nhan.length?', nhãn '+l.nhan.map(n=>'#'+n).join(' '):'')+(l.bat?'':', đang tắt'))))):[el('div',{class:'trong',chu:'Chưa có luật nào. Ví dụ: nơi có chữ “circle k” thì vào Siêu thị & tiện lợi.'})])),
     cum('Bảo mật',tomBaoMat(),...mucBaoMat(bat)),
-    D.nha?el('div',{},D.nha.chu?cum('Người nhà',D.nha.ds.length?D.nha.ds.length+' người, mỗi người một sổ riêng':'Cho người nhà dùng chung app',phu('Mỗi người có sổ, mã PIN và ngân sách riêng. Trang Cả nhà gộp tổng chi của những ai đồng ý góp.'),el('div',{},el('button',{class:'nut'+(D.nha.ds.length?'':' sang'),chu:D.nha.ds.length?'Mở trang Cả nhà':'Tìm hiểu và thêm người',onclick:()=>di('nha')}))):cum('Nối thông báo ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()),D.nha.chu&&D.nha.nhan&&LA_APP?cum('Nối thông báo ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()):''):'',
+    D.nha?el('div',{},D.nha.chu?cum('Người nhà',D.nha.ds.length?D.nha.ds.length+' người, mỗi người một sổ riêng':'Cho người nhà dùng chung app',phu('Mỗi người có sổ, mã PIN và ngân sách riêng. Trang Cả nhà gộp tổng chi của những ai đồng ý góp.'),el('div',{},el('button',{class:'nut'+(D.nha.ds.length?'':' sang'),chu:D.nha.ds.length?'Mở trang Cả nhà':'Tìm hiểu và thêm người',onclick:()=>di('nha')}))):cum('Tự ghi từ ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()),D.nha.chu&&D.nha.nhan&&LA_APP?cum('Tự ghi từ ngân hàng',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Chưa nối',...mucNt()):''):'',
     LA_APP?'':cum('App trên điện thoại và máy tính',D.may.length?D.may.length+' máy đã ghép':'Chưa ghép máy nào',...mucApp()),
     LA_APP?'':cum('Kết nối iPhone',D.baoCuoi?'Thông báo gần nhất '+lucGon(D.baoCuoi):'Link và mã bí mật',ketNoi())),el('button',{class:'nut nut-tai',style:'margin-top:26px',onclick:()=>tai()},ic('tai'),'Tải lại số liệu'),phu('Phiên bản '+PHIEN_BAN+(LA_APP?`, khung ${innerHeight}/${screen.height}`:''),{style:'margin-top:16px'})];
 }
@@ -923,7 +960,7 @@ function bieu({ten,mo='',o,v,luu,xoa,doi}){
 }
 function themGd(san={}){
   const nhomX=l=>[['','Tự xếp'],...nhomCua(l).map(n=>[n,n])];
-  bieu({ten:san.lech?'Ghi khoản bị sót':'Thêm giao dịch',mo:san.lech?'Nếu đây là nhiều khoản gộp lại, hãy sửa số tiền và ghi từng khoản. Phần còn thiếu sẽ vẫn được nhắc.':'Dùng cho tiền mặt hoặc khoản ngân hàng không báo.',
+  bieu({ten:san.lech?'Ghi khoản bị sót':'Thêm giao dịch',mo:san.lech?'Nếu đây là nhiều khoản gộp lại, hãy sửa số tiền và ghi từng khoản. Phần còn thiếu sẽ vẫn được nhắc.':el('span',{},'Dùng cho tiền mặt hoặc khoản ngân hàng không báo. ',D.dan?lk('Dán tin nhắn ngân hàng',()=>{ $('bieu').close(); moDan(); }):''),
     v:{loai:'chi',tien:'',nhomC:'',nhomT:'',nd:'',t:bayGio(),nguon:'tm',...san},
     o:[{k:'tien',nhan:'Số tiền (đồng)',kieu:'tien',ph:'0'},{k:'loai',nhan:'Loại',kieu:'chon',ds:[['chi','Khoản chi'],['thu','Khoản thu']]},{k:'nd',nhan:'Nội dung',ph:'Ví dụ: cà phê với Nam',goiY:v=>{ const s=D.suKien.find(x=>x.tuGan&&v.t.slice(0,10)>=x.tu&&v.t.slice(0,10)<=x.den); return s&&v.loai==='chi'?'Sẽ được gắn vào sự kiện '+s.ten+'.':''; }},
       {k:'nhomC',nhan:'Nhóm',kieu:'chon',ds:nhomX('chi'),hien:v=>v.loai==='chi',goiY:()=>'“Tự xếp” đoán nhóm từ nội dung. Nếu ghi lẻ từng khoản tiền mặt, hãy chuyển lần rút ATM sang nhóm Chuyển nội bộ để không bị tính hai lần.'},

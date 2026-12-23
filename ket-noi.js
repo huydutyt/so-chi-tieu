@@ -9,6 +9,7 @@ window.LA_APP = true;
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
   const $ = id => document.getElementById(id);
   let may = null, cho = null, khoaAes = null, caiDat = null;
+  if (!HTMLFormElement.prototype.requestSubmit) HTMLFormElement.prototype.requestSubmit = function () { if (this.checkValidity()) this.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); }; // iPhone trước iOS 16.
   const chu = s => new TextEncoder().encode(s), b64 = a => { a = new Uint8Array(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
   const giai64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const ky = async s => new Uint8Array(await crypto.subtle.sign('HMAC', may.khoa, chu(s)));
@@ -65,11 +66,11 @@ window.LA_APP = true;
     const nd = b64(await crypto.subtle.encrypt(await dem('q'), k, chu(JSON.stringify({ ham, a }))));
     let r;
     try {
-      r = await gui(may.cong, { app: 2, may: may.may, t, n, nd, ky: b64(await ky(t + '|' + n + '|' + nd)) });
+      r = await gui(may.cong, { app: 2, may: may.may, t, n, nd, ky: b64(await ky(t + '|' + n + '|' + nd)), ...(window.DecompressionStream ? {} : { kn: 1 }) });
       if (r.m) {
         if (r.ky !== b64(await ky('r|' + n + '|' + r.m))) throw new Error('Câu trả lời đã bị thay đổi trên đường truyền.');
         const nen = await crypto.subtle.decrypt(await dem('r'), k, giai64(r.m));
-        r = JSON.parse(await new Response(new Blob([nen]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+        r = JSON.parse(new Uint8Array(nen)[0] === 123 ? new TextDecoder().decode(nen) : await new Response(new Blob([nen]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
       } else if (r.ok) throw new Error('Câu trả lời không được mã hóa.');
     }
     catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1, san && null); } throw e; }
