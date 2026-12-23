@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '16, ngày 23/12';
+const PHIEN_BAN = '16.1, ngày 23/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const APP_URL = 'https://huydutyt.github.io/so-chi-tieu/';
@@ -378,9 +378,12 @@ function neDuBao(){
     const giong=chi.filter(z=>cung(z,x,.25)); if(bo.has(x.id)||giong.filter(z=>z.ngay>=cong(nay,-31)).length>1||giong.length>4||!giong.some(z=>{ const c=cach(z.ngay,x.ngay); return c>=24&&c<=37&&cung(z,x,.15); })) return;
     giong.forEach(z=>bo.add(z.id)); lap.push({ten:x.ghiChu||tenNoi(x),tien:x.tien,goc:x.ngay}); });
   // Mức tiêu thường ngày: trung bình các tuần gần đây, bỏ tuần tiêu nhiều nhất nếu đủ số liệu.
-  const le=chi.filter(g=>!bo.has(g.id)), tuan=[];
+  // Khoản từ 1 triệu mà không đều hằng tháng thì để riêng, kẻo một lần đóng tiền nhà làm mức mỗi ngày bị đội lên.
+  const LON=1e6, con=chi.filter(g=>!bo.has(g.id)), le=con.filter(g=>g.tien<LON), tuan=[];
   for(let i=0;i<12;i++){ const z=cong(nay,-1-7*i), a=cong(z,-6); if(a<dau&&i) break; tuan.push(le.reduce((s,g)=>s+(g.ngay>=a&&g.ngay<=z?g.tien:0),0)); }
   const dung=tuan.length>4?[...tuan].sort((x,y)=>x-y).slice(0,-1):tuan, tb=dung.reduce((x,y)=>x+y,0)/dung.length, lechT=dung.length>1?Math.sqrt(dung.reduce((s,x)=>s+(x-tb)**2,0)/(dung.length-1)):tb*.4;
+  const soN1=Math.min(co,Math.max(1,tuan.length)*7)||1, tuN=cong(nay,-soN1), moiTh=t=>t/soN1*30.4, lonT=moiTh(con.reduce((s,g)=>s+(g.tien>=LON&&g.ngay>=tuN?g.tien:0),0));
+  const thuT=moiTh(D.giaoDich.reduce((s,g)=>s+(g.loai==='thu'&&g.nhom!=='Lương'&&!b.has(g.nhom)&&(!g.nguon||g.nguon===chinh)&&g.t>=tuN?g.tien:0),0));
   // Lương: lấy mức giữa của ba tháng gần nhất có lương.
   const lg={}; D.giaoDich.forEach(g=>{ if(g.loai!=='thu'||g.nhom!=='Lương') return; const o=lg[g.t.slice(0,7)]??={t:0,n:'9'}; o.t+=g.tien; if(g.t.slice(0,10)<o.n) o.n=g.t.slice(0,10); });
   const ls=Object.values(lg).sort((x,y)=>x.n<y.n?-1:1).slice(-3), luong=ls.length?[...ls].sort((x,y)=>x.t-y.t)[Math.floor((ls.length-1)/2)].t:0, sk=[];
@@ -393,14 +396,14 @@ function neDuBao(){
   if(D.the) D.the.traGop.filter(x=>x.con).forEach(x=>{ for(let i=1;i<=x.con;i++){ const n=congTh(D.the.hanDoan,i); if(n>nay) them(n,'Trả góp '+x.ten,-x.moi); } });
   lap.forEach(x=>moiThang(x.goc,5).forEach(n=>them(n,x.ten,-x.tien,{lap:true})));
   sk.sort((x,y)=>x.ngay<y.ngay?-1:x.ngay>y.ngay?1:y.tien-x.tien);
-  const kq={so0:CT.soDu,sk,moiNgay:tb/7,lechT,tuan:dung.length,co,luong,SN}; DB_NHO={d:D,kq}; return kq;
+  const kq={so0:CT.soDu,sk,moiNgay:tb/7,lechT,tuan:dung.length,co,luong,SN,lonT,thuT}; DB_NHO={d:D,kq}; return kq;
 }
 /* Dựng số dư từng ngày. nhip: tiêu nhanh hay chậm hơn thường lệ. mua: khoản định mua thêm. */
 function dungDuong(x,nhip=1,mua=null,n=x.SN){
   const them={}; x.sk.forEach(s=>them[s.ngay]=(them[s.ngay]||0)+s.tien);
   if(mua) for(let i=0;i<mua.gop;i++){ const d=congTh(mua.ngay,i); them[d]=(them[d]||0)-Math.round(mua.tien/mua.gop); }
-  const ra=[]; let v=x.so0;
-  for(let i=0;i<=n;i++){ const d=cong(D.nay,i); if(i) v-=x.moiNgay*nhip; v+=them[d]||0; const l=x.lechT*.8*Math.sqrt(i/7); ra.push({ngay:d,so:v,lo:v-l,hi:v+l}); }
+  const ra=[], moi=x.moiNgay*nhip+(DB.ca?(x.lonT-x.thuT)/30.4:0); let v=x.so0;
+  for(let i=0;i<=n;i++){ const d=cong(D.nay,i); if(i) v-=moi; v+=them[d]||0; const l=x.lechT*.8*Math.sqrt(i/7); ra.push({ngay:d,so:v,lo:v-l,hi:v+l}); }
   return ra;
 }
 const thapNhat = (ds,tu='') => ds.filter(x=>x.ngay>=tu).reduce((m,x)=>x.so<m.so?x:m);
@@ -412,7 +415,7 @@ function veDuong(ds,W,H,o={}){
   if(o.gon) s.append(sv('polygon',{points:`${X(0)},${Y(lo)} ${D1(ds,x=>x.so).join(' ')} ${X(n)},${Y(lo)}`,style:'fill:var(--xanh)',opacity:.12}));
   else {
     s.append(sv('polygon',{points:D1(ds,x=>x.hi).join(' ')+' '+D1(ds,x=>x.lo).reverse().join(' '),style:'fill:var(--xanh)',opacity:.22}));
-    [[0,lo<0&&'0 đ'],[moc,moc&&'giữ lại '+gon(moc)]].filter(x=>x[1]).forEach(([v,c])=>s.append(sv('line',{x1:7,x2:W-7,y1:Y(v),y2:Y(v),style:'stroke:var(--phu)','stroke-dasharray':'3 5'}),sv('text',{x:W-7,y:Y(v)-6,'text-anchor':'end'},c)));
+    [[0,lo<0&&'0 đ'],[moc,moc&&'giữ lại '+gon(moc)]].filter(x=>x[1]).forEach(([v,c])=>s.append(sv('line',{x1:7,x2:W-7,y1:Y(v),y2:Y(v),style:'stroke:var(--phu)','stroke-dasharray':'3 5'}),sv('text',{x:W-7,y:Y(v)-6,'text-anchor':'end',style:'paint-order:stroke;stroke:var(--nen);stroke-width:4px;fill:var(--chu)'},c)));
   }
   s.append(sv('polyline',{points:D1(ds,x=>x.so).join(' '),fill:'none',style:'stroke:var(--xanh)','stroke-width':o.gon?3:2.5,'stroke-linejoin':'round','stroke-linecap':'round',opacity:o.mua?.45:1}));
   if(o.mua) s.append(sv('polyline',{points:D1(o.mua,x=>x.so).join(' '),fill:'none',style:'stroke:var(--vang)','stroke-width':2.5,'stroke-dasharray':'7 5','stroke-linejoin':'round'}));
@@ -426,7 +429,7 @@ function veDuong(ds,W,H,o={}){
   s.addEventListener('keydown',e=>{ const b={ArrowRight:1,ArrowLeft:-1}[e.key]; if(!b) return; e.preventDefault(); const r=s.getBoundingClientRect(), k=Math.max(0,Math.min(n,j+b)); cho(k,r.left+X(k)/W*r.width,r.top+40); });
   return s;
 }
-const DB0={ngay:90,nhip:1,tien:'',khi:'nay',luc:'',gop:'1'};
+const DB0={ngay:90,nhip:1,ca:false,tien:'',khi:'nay',luc:'',gop:'1'};
 let DB={...DB0};
 function tDb(){
   const dau=tabT(), x=neDuBao();
@@ -442,13 +445,14 @@ function tDb(){
     el('section',{},el('div',{class:'dan',chu:t.so<0?'Có thể thiếu tiền vào '+ngayGon(t.ngay):t.so<moc?'Có thể xuống dưới mức giữ lại vào '+ngayGon(t.ngay):'Số dư thấp nhất, vào '+ngayGon(t.ngay)}),soTo(trU(t.so),'vua'),
       phu(!ky?'Chưa tính lương, vì chưa có khoản nào thuộc nhóm Lương.':t.ngay<ky.ngay?`Trước khi lương về, dự kiến ${ngayGon(ky.ngay)}.`:'Đã tính lương dự kiến.'),el('div',{style:'margin:16px 0 14px'},bd),
       doan([[30,'30 ngày'],[60,'60 ngày'],[90,'90 ngày']],DB.ngay,g=>{ DB.ngay=g; ve(); },'Dự báo bao lâu'),
-      el('div',{style:'margin-top:18px'},chon([[1,'Như thường lệ'],[.8,'Bớt 20%'],[1.2,'Thêm 20%']],'nhip',`Mỗi ngày tiêu ${tron(x.moiNgay*DB.nhip)}`,ve))),
+      el('div',{style:'margin-top:18px'},chon([[1,'Như thường lệ'],[.8,'Bớt 20%'],[1.2,'Thêm 20%']],'nhip',`Mỗi ngày tiêu ${tron(x.moiNgay*DB.nhip)}`,ve)),x.lonT||x.thuT?congTac('Tính cả các khoản không đều',DB.ca,v=>{ DB.ca=v; ve(); },[x.lonT?`Khoản chi từ 1 triệu trở lên: khoảng ${so(trU(x.lonT))} mỗi tháng.`:'',x.thuT?`Thu ngoài lương: khoảng ${so(trU(x.thuT))} mỗi tháng.`:''].filter(Boolean).join(' ')):''),
     el('section',{class:'khung'},el('h2',{chu:'Thử mua một món'}),el('label',{class:'ten',for:'muaT'},'Giá món đồ (đồng)',oT),
       chon([['nay','Hôm nay'],['luc','Chọn ngày']],'khi','Mua lúc nào',()=>{ if(DB.khi==='luc'&&!DB.luc) DB.luc=oN.value=ky&&ky.ngay<=het?ky.ngay:D.nay; oN.hidden=DB.khi==='nay'; veM(); }),oN,chon([['1','Một lần'],['3','Góp 3 tháng'],['6','Góp 6 tháng'],['12','Góp 12 tháng']],'gop','Trả tiền',veM),kqM)),
     el('section',{class:'cach hep'},dauM('Các khoản đã tính'),...(dong.length?dong.slice(0,n).map(s=>el('div',{class:'h'},el('span',{class:'nd'},el('b',{chu:+s.ngay.slice(8)}),el('span',{chu:'th '+(+s.ngay.slice(5,7))})),el('span',{class:'t'},el('span',{class:'t1',style:'display:block',chu:s.ten}),phu((s.lap?'Lặp lại mỗi tháng, sau':'Sau')+' đó còn '+am(trU(s.con)))),el('span',{class:'s so'+(s.tien>0?' vao':''),chu:(s.tien>0?'+':'')+so(Math.abs(s.tien))}))):[phu('Chưa có khoản hẹn nào.')]),
       dong.length>n?lk(`Xem cả ${dong.length} khoản`,()=>{ S.them=200; ve(); }):'',
-      phu(`Đây là ước tính. Mức tiêu mỗi ngày lấy từ ${x.tuan} tuần gần nhất${x.co<28?', số liệu còn ít nên chưa thật sát':''}. Vùng mờ là khoảng dao động thường gặp. Tiền gửi quỹ và khoản thu ngoài lương chưa tính.`,{style:'margin-top:14px'}))];
+      phu(`Đây là ước tính. Mức tiêu mỗi ngày lấy từ ${x.tuan} tuần gần nhất${x.co<28?', số liệu còn ít nên chưa thật sát':''}. Vùng mờ là khoảng dao động thường gặp. Tiền gửi quỹ chưa tính${DB.ca||!(x.lonT||x.thuT)?'':', các khoản không đều cũng vậy'}.`,{style:'margin-top:14px'}))];
 }
+const congTac = (ten,co,f,mo) => { const i=el('input',{type:'checkbox'}); i.checked=co; i.onchange=()=>f(i.checked); return el('label',{class:'nho',style:'margin-top:16px'},i,el('span',{},ten,mo?phu(mo):'')); };
 function loiMua(x,m,moc){
   const d0=dungDuong(x,DB.nhip,null,DB.ngay), a=thapNhat(d0,m.ngay), b=thapNhat(dungDuong(x,DB.nhip,m,DB.ngay),m.ngay), khi=m.ngay===D.nay?'hôm nay':'ngày '+ngayGon(m.ngay), gop=m.gop>1?`, mỗi tháng ${so(Math.round(m.tien/m.gop))}`:'';
   if(b.so>=moc) return el('p',{class:'kqM'},ic('xong'),el('span',{},el('b',{chu:`Mua được ${khi}${gop}. `}),`Lúc thấp nhất, ngày ${ngayGon(b.ngay)}, bạn còn ${so(trU(b.so))}.`));
@@ -504,7 +508,7 @@ function gopNS(co){
 const tyNS = b => b.han?b.chi/b.han:b.chi?9:0;
 const theoNgay1 = (con,n) => so(Math.floor(con/n/1000)*1000);
 function theNS(b,den){
-  const du=b.han-b.chi, p=tyNS(b), tt=du<0?'Vượt '+so(-du):du?'Còn '+so(du):'Vừa đủ', nhanh=du>0&&p>=.5&&p>b.troi+.15, them=nhanh?'Đang tiêu nhanh':b.den!==den?'tới '+ngayGon(b.den):'', n=nhomIc(b);
+  const du=b.han-b.chi, p=tyNS(b), tt=du<0?'Vượt '+so(-du):du?'Còn '+so(du):'Vừa đủ', nhanh=du>0&&p>=.5&&p>b.troi+.15&&D.giaoDich.filter(g=>g.loai==='chi'&&g.t>=b.tu&&(!b.nhom.length||b.nhom.includes(g.nhom))).length>3, them=nhanh?'Đang tiêu nhanh':b.den!==den?'tới '+ngayGon(b.den):'', n=nhomIc(b);
   return el('button',{class:'theN',onclick:()=>moNS(b),'aria-label':`${b.ten}: ${tt.toLowerCase()}, đã tiêu ${so(b.chi)} trên ${so(b.han)}`+(them?', '+them.toLowerCase():'')},vongTien(p,mauNS(n,b.chi,b.han),oIc(n)),el('b',{class:'ten',chu:b.ten}),el('span',{class:du<0?'do so':'so',chu:tt}),el('span',{class:'phu so',chu:`${gon(b.chi)} trên ${gon(b.han)}`}),them?el('span',{class:nhanh?'phu vg':'phu',chu:them}):'');
 }
 function tKh(){
