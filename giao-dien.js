@@ -1129,7 +1129,7 @@ function viecTung(b,qua,cuoi){
   return el('ol',{class:'vtN'},...b.viec.map((x,j)=>{
     const so=el('span',{class:'soV'},j<i?ic('xong'):String(j+1));
     if(j!==i) return el('li',{class:j<i?'roi':null},el('button',{type:'button','aria-label':`Việc ${j+1}: ${x.t}${j<i?', đã xong':''}`,onclick:()=>den(j)},so,el('span',{chu:x.t})));
-    const v=x.nut&&x.nut.viec?viecN(x.nut.viec,x.nut.chu,qua):null, xong=v&&v.xong, het=j===n-1, tiep=()=>het?qua():den(j+1), chiMot=v&&!xong&&x.nut.viec==='sepay_tao', coTb=ntTb&&x.nut&&ntTb.viec===x.nut.viec;
+    const v=x.nut&&x.nut.viec?viecN(x.nut.viec,x.nut.chu,qua):null, xong=v&&v.xong, het=j===n-1, tiep=()=>het?qua():den(j+1), chiMot=v&&!xong&&['sepay_tao','hop','thu'].includes(x.nut.viec), coTb=ntTb&&x.nut&&ntTb.viec===x.nut.viec;
     const nut=v?(xong||el('button',{class:'nut'+(coTb?'':' sang'),disabled:ntBan,chu:ntBan?'Đang làm…':v.chu,onclick:async()=>{ if(ntBan) return; ntBan=true; ve(); try{ await v.lam(); }catch(e){ if(e.ma!=='GG') bao(e.message); } ntBan=false; if(TR==='nt') ve(); }})):x.nut?el('a',{class:'nut sang',href:x.nut.di,target:'_blank',rel:'noopener noreferrer',chu:x.nut.chu}):'';
     return el('li',{class:'nay','aria-current':'step'},el('div',{class:'dauVt'},so,el('b',{chu:x.t})),el('p',{},...chuNut(x.l)),x.h?manN(x.h,x.t):'',x.p?el('div',{class:'chuYN'},ic('bao'),el('span',{chu:goN(x.p)})):'',
       nut?el('div',{},nut):'',coTb?ntTb.o:'',chiMot?'':el('button',{class:'nut'+(!nut||xong||coTb?' sang':''),chu:het?(cuoi?'Hoàn tất':'Xong phần này'):'Xong, việc tiếp theo',onclick:tiep}));
@@ -1142,11 +1142,11 @@ function manN(h,ten){
   const boc=(t,o)=>{ if(!t) return o; o.classList.add('dichN'); if(t===9) return o; if(nhieu>1) o.append(el('i',{class:'thuN',chu:String(t)})); if(t===nhieu) o.append(sv('svg',{class:'tayN',viewBox:'0 0 20 22'},sv('path',{d:TAY}))); return o; };
   const cham1=on=>el('i',{class:'chN'+(on?' co':'')}), tich1=on=>el('i',{class:'tiN'+(on?' co':'')},on?ic('xong'):'');
   const ve1=x=>{ const [k,a,b,c]=x, t=dichN(x); switch(k){
-    case 'tieu': return el('b',{class:'tdN',chu:a}); case 'chu': return el('span',{chu:a}); case 'nhan': return el('b',{chu:a}); case 'chuL': return el('span',{class:'lkN',chu:a}); case 'duong': return el('hr');
-    case 'o': return el('span',{class:'truN'},el('small',{chu:a}),el('span',{chu:b})); case 'xo': return boc(t,el('span',{class:'truN xoN'},el('span',{chu:goN(a)}),ic('xuong')));
+    case 'tieu': return el('b',{class:'tdN',chu:a}); case 'chu': return el('span',{chu:a}); case 'nhan': return el('b',{chu:a}); case 'chuL': return boc(t,el('span',{class:'lkN',chu:a})); case 'mo2': return el('span',{class:'ntN moN',chu:a}); case 'tron': return boc(t,el('span',{class:'ntN trN'},ic(a))); case 'duong': return el('hr');
+    case 'o': return el('span',{class:'truN'},el('small',{chu:a}),el('span',{chu:b})); case 'xo': return boc(t,el('span',{class:'truN xoN'},el('span',{chu:goN(a)}),ic(x[3]||'xuong')));
     case 'nut': return boc(t,el('span',{class:'ntN',chu:a})); case 'vien': return boc(t,el('span',{class:'ntN vien'},c?el('i',{class:'gN',chu:c}):'',el('span',{chu:a}))); case 'mo': return el('span',{class:'ntN moN'},el('s',{chu:a}));
     case 'tich': return boc(t,el('span',{class:'dgN'},tich1(b),el('span',{chu:a}))); case 'radio': return boc(t,el('span',{class:'dgN'},cham1(b),el('span',{chu:a}))); case 'gat': return boc(t,el('span',{class:'dgN'},el('i',{class:'gaN'+(b?' co':'')}),el('span',{chu:a})));
-    case 'dong': return boc(t,el('span',{class:'dgN teN'},el('i',{class:'gN'+(a==='B'?' bang':''),chu:a==='B'?'':a}),el('span',{},el('b',{chu:goN(b)}),c?el('small',{chu:c}):'')));
+    case 'dong': return boc(t,el('span',{class:'dgN teN'},a?el('i',{class:'gN'+(a==='B'?' bang':''),chu:a==='B'?'':a}):'',el('span',{},el('b',{chu:goN(b)}),c?el('small',{chu:c}):'')));
     case 'gd': return boc(t,el('span',{class:'dgN teN'},el('span',{chu:a}),el('b',{class:b[0]==='-'?'ra':'vao',chu:b}))); case 'cap': return el('span',{class:'dgN cap'},el('span',{chu:a}),el('b',{chu:b}));
     case 'the': return boc(t,el('span',{class:'thN'},el('b',{chu:a}),el('span',{chu:b}))); case 'otp': return boc(t,el('span',{class:'otN'},...'123456'.split('').map(s=>el('i',{chu:s}))));
     case 'thanh': return el('span',{class:'taN'},...a.map((s,i)=>i===b?boc(t,el('span',{class:'co',chu:s})):el('span',{chu:s}))); case 'luoi': return el('span',{class:'luN'},...x.slice(1).map(y=>boc(y[1],el('span',{class:'thN'},el('b',{chu:y[0]})))));
@@ -1155,10 +1155,10 @@ function manN(h,ten){
   return el('div',{class:'manN',role:'img','aria-label':'Hình minh họa: '+ten},el('div',{class:'urN'},/\./.test(h.url)?ic('khoa'):'',el('span',{chu:h.url})),el('div',{class:'thanN'},...h.o.map(ve1)));
 }
 /* Số thứ tự của chỗ cần bấm trong một mảnh hình, 0 là không phải bấm. */
-const dichN = x => ({nut:x[2],vien:x[2],xo:x[2],tich:x[3],radio:x[3],gat:x[3],dong:x[4],gd:x[3],the:x[3],otp:x[2],thanh:x[3],nhac:x[3]})[x[0]]||(typeof x[1]==='number'&&x.length===2&&x[0]!=='buoc'?x[1]:0);
+const dichN = x => ({nut:x[2],vien:x[2],chuL:x[2],tron:x[2],xo:x[2],tich:x[3],radio:x[3],gat:x[3],dong:x[4],gd:x[3],the:x[3],otp:x[2],thanh:x[3],nhac:x[3]})[x[0]]||(typeof x[1]==='number'&&x.length===2&&x[0]!=='buoc'?x[1]:0);
 /* Việc app tự làm trong từng bước. xong: đã làm rồi thì hiện kết quả thay cho nút. */
 function viecN(viec,chu,qua){
-  const r=ri(), t=r.tt, tb=o=>{ ntTb={viec,o}; }, lay=async()=>{ await r.dongBo({nem:true}); await tai(true); };
+  const r=ri(), t=r.tt, tb=o=>{ ntTb={viec,o}; }, lay=async()=>{ await r.dongBo({nem:true}); for(let i=0;i<80&&dangTai;i++) await doiGiay(60); await tai(true); /* đồng bộ xong đã tự gọi tai(): chờ lượt đó, không thì xét trên số liệu cũ */ };
   if(viec==='sepay_tao') return {chu:t.mail?chu:'Đăng nhập Google và tạo bảng',xong:t.mail&&t.sepay?xongN('Đã tạo bảng “'+r.TEN_SP+'”','Nằm trong Google Drive của '+t.mail+'.'):null,lam:async()=>{ await r.taoSepay(); qua(); }};
   if(viec==='sepay_kiem') return {chu,lam:async()=>{ await lay(); const s=r.tt.sepay; if(!s) return tb(thieuN('Chưa có bảng nhận','Bảng đã bị xóa. Quay lại bước 1 để tạo lại.')); tb(!s.cot?thieuN('Chưa thấy SePay trong bảng','Xem lại bước trước: chọn đúng bảng “'+r.TEN_SP+'”, rồi bấm tới Hoàn tất.'):!s.n?xongN('SePay đã nối đúng bảng','Khi có khoản đầu tiên, nó tự vào sổ. Bạn cứ dùng bình thường.'):xongN(`Chạy tốt, đã nhận ${s.n} khoản`,'Các khoản này đã có trong sổ.')); }};
   if(viec==='hop') return {chu:t.mail?chu:'Đăng nhập Google và tạo hộp nhận',xong:t.mail&&t.hop?xongN('Đã có hộp nhận','Nằm trong Google của '+t.mail+'.'):null,lam:async()=>{ if(!t.mail) return r.dangNhap(undefined,{viec:'hop'}); NHAN={nhan:await r.layNhan(),ri:true}; qua(); }};

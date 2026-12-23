@@ -420,10 +420,11 @@ html[data-bang] .o2[aria-pressed=true]{outline-color:var(--nay)}
 .manN .otN{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:7px;width:100%;max-width:250px}.manN .otN i:not(.thuN){width:auto;min-width:0;height:40px;border:1px solid var(--mk);border-radius:8px;display:grid;place-items:center;font-weight:700}
 .manN .taN{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e9edf3;border-radius:10px;padding:4px;text-align:center;font-size:.86rem;color:var(--mp)}.manN .taN>span{position:relative;display:grid;place-items:center;padding:8px 4px;border-radius:8px}.manN .taN .co{background:#fff;color:var(--mc);font-weight:700}
 .manN .buN{display:flex;gap:26px;position:relative;justify-self:start}.manN .buN::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:2px;background:var(--mk)}.manN .buN i{position:relative;width:26px;height:26px;border-radius:50%;background:#66707f;color:#fff;font-weight:700;font-size:.8rem;display:grid;place-items:center}.manN .buN .co{background:var(--mx)}
-.manN .lkN{color:var(--mx);text-align:center}
+.manN .lkN{position:relative;color:var(--mx);text-align:center;font-weight:700;padding:6px 8px}.manN .lkN.dichN{justify-self:start;text-align:left}.manN .trN{width:52px;height:52px;border-radius:50%;padding:0}.manN .trN.dichN{border-radius:50%}.manN .trN .ic{width:24px;height:24px}
 .manN .dichN{outline:3px solid var(--mv);outline-offset:3px;border-radius:10px}.manN .dgN.dichN:not(.teN){justify-self:start;padding:3px 8px 3px 4px}
 .manN .thuN{position:absolute;top:-15px;left:-13px;width:23px;height:23px;border-radius:50%;background:var(--mv);color:#1c1300;font-weight:800;font-size:.8rem;display:grid;place-items:center;z-index:2}
 .manN .tayN{position:absolute;right:6px;bottom:-25px;width:31px;height:34px;overflow:visible;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}.manN .tayN path{fill:#fff;stroke:#1c2430;stroke-width:1.5;stroke-linejoin:round}
+.manN .dgN:not(.teN) .tayN{right:-16px}
 @media (prefers-reduced-motion:no-preference){.manN .tayN{animation:bamN 1.5s ease-in-out infinite}@keyframes bamN{0%,60%,100%{transform:none}30%{transform:translate(-2px,-6px)}}}
 b.nutG{display:inline-block;min-height:0;padding:1px 9px;border-radius:8px}
 /* ==================== NĂM BẢNG MÀU × SÁNG, TỐI ==================== Tệp này do mau5/bang.py tạo ra, đừng sửa tay. */
