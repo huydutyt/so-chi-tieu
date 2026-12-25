@@ -43,7 +43,7 @@ window.HOI_AI = (() => {
     const loi = String((d.error || {}).message || '').replace(/AIza[\w-]+/g, '…');
     if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key/i.test(loi))) throw baoMa(401, 'Khóa Gemini không dùng được. Bấm Khóa và bộ nhớ để dán khóa khác.');
     if (/location is not supported/i.test(loi)) throw baoMa(451, 'Google chưa mở Gemini ở nơi bạn đang nối mạng. Tắt VPN rồi thử lại.');
-    if (r.status === 429) throw baoMa(429, 'Khóa của bạn vừa hỏi nhiều quá. Chờ một phút rồi thử lại.', /per ?day/i.test(chu));
+    if (r.status === 429) { const h = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(chu); throw Object.assign(baoMa(429, 'Khóa của bạn đang bị Google giới hạn lượt. Bạn thử lại sau ít phút nhé.', /per ?day/i.test(chu)), { cho: h ? Math.ceil(+h[1]) + 1 : 20 }); }
     if (r.status >= 500) throw baoMa(r.status, 'Gemini đang quá tải. Thử lại sau ít phút.');
     throw baoMa(r.status, 'Gemini báo lỗi ' + r.status + '. ' + loi.slice(0, 160));
   }
@@ -72,15 +72,15 @@ window.HOI_AI = (() => {
     }
   }
   /** Hỏi từng mẫu nhẹ. Báo bận thì sang mẫu kế ngay; chậm quá 8 giây thì hỏi thêm một mẫu nữa, ai xong trước lấy trước. */
-  function hoiGem(lenh, luot) {
+  function hoiMot(lenh, luot) {
     const nay = ngayMy(), ds = nho.may.filter(m => nho.het[m] !== nay);
-    if (!ds.length) return Promise.reject(baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.'));
+    if (!ds.length) return Promise.reject(baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.', true));
     return new Promise((ok, loi) => {
       let i = 0, chay = 0, xong = false, cuoi = null, hen = 0; const dung = new AbortController(), het = setTimeout(() => dung.abort(), 75000);
       const thoi = f => { if (xong) return; xong = true; clearTimeout(het); clearTimeout(hen); dung.abort(); f(); };
       const tiep = () => {
         if (xong) return; clearTimeout(hen);
-        if (i >= ds.length) { if (!chay) thoi(() => loi(nho.may.every(m => nho.het[m] === nay) ? baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.') : cuoi)); return; }
+        if (i >= ds.length) { if (!chay) thoi(() => loi(nho.may.every(m => nho.het[m] === nay) ? baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.', true) : cuoi)); return; }
         const may = ds[i++]; chay++; hen = setTimeout(() => { if (chay < 2) tiep(); }, 8000);
         motMay(may, lenh, luot, dung.signal).then(r => thoi(() => ok(r)), e => {
           chay--; if (xong) return; if (e.ngay) { nho.het = { ...nho.het, [may]: nay }; cat(); }
@@ -90,6 +90,19 @@ window.HOI_AI = (() => {
       tiep();
     });
   }
+
+  /** Hết phần của phút này hoặc Google quá tải thì tự chờ đúng số giây Google hẹn rồi hỏi lại, tối đa 5 lần. Hết lượt cả ngày thì báo ngay. */
+  async function hoiGem(lenh, luot, x) {
+    for (let lan = 0; ; lan++) {
+      try { return await hoiMot(lenh, luot); }
+      catch (e) {
+        const g = e.ma === 429 && !e.ngay ? Math.min(60, e.cho || 20) : e.ma === 500 || e.ma === 503 ? 5 : 0; if (!g || lan >= 5 || !D) throw e;
+        x.cho = { toi: Date.now() + g * 1000, dong: e.ma !== 429 }; veDs(); const nhip = setInterval(() => { const o = khungDs && khungDs.querySelector('.aiCho'); if (o) o.textContent = chuCho(x); }, 1000);
+        await new Promise(ok => setTimeout(ok, g * 1000)); clearInterval(nhip); delete x.cho; if (!D) throw e; veDs();
+      }
+    }
+  }
+  const chuCho = x => !x.cho ? 'Đang nghĩ…' : (x.cho.dong ? 'Gemini đang quá tải.' : 'Khóa của bạn hết lượt trong phút này.') + ' App tự hỏi lại sau ' + Math.max(0, Math.ceil((x.cho.toi - Date.now()) / 1000)) + ' giây, bạn không cần bấm.';
 
   /* ---------- Khuôn trả lời ---------- */
   const chu = d => ({ type: 'string', description: d }), nguyen = d => ({ type: 'integer', description: d }), nhieu = (items, d) => ({ type: 'array', items, description: d }), vat = (properties, required) => ({ type: 'object', properties, required });
@@ -280,7 +293,7 @@ window.HOI_AI = (() => {
   function veLuot(x, cuoi) {
     const kq = x.kq || {}, nut = NUT(), chayNut = [...new Set(mang(kq.mo))].filter(k => nut[k]).slice(0, 3);
     return el('article', { class: 'aiL' }, el('div', { class: 'aiH', chu: x.h }),
-      x.dang ? el('div', { class: 'aiN', role: 'status' }, el('i'), el('i'), el('i'), el('span', { class: 'phu', chu: 'Đang nghĩ…' })) : '',
+      x.dang ? el('div', { class: 'aiN', role: 'status' }, el('i'), el('i'), el('i'), el('span', { class: 'phu aiCho', chu: chuCho(x) })) : '',
       x.loi ? el('div', { class: 'aiE' }, el('span', { chu: x.loi }), el('div', { class: 'hang' }, el('button', { class: 'nut', chu: 'Thử lại', onclick: () => { nho.ds = nho.ds.filter(y => y !== x); gui1(x.h); } }), x.ma === 401 ? el('button', { class: 'nut', chu: 'Đổi khóa', onclick: () => moCai() }) : '')) : '',
       kq.chu ? veChu(mang(kq.tra).length ? boHua(kq.chu) : kq.chu) : '', x.dan ? el('div', { class: 'hang' }, el('button', { class: 'nut sang', chu: 'Đọc tin nhắn này', onclick: () => moDan() }), el('button', { class: 'nut', chu: 'Vẫn gửi cho AI', onclick: () => { nho.ds = nho.ds.filter(y => y !== x); gui1(x.h, true); } })) : '',
       x.ghi && x.ghi.length ? veGhi(x) : '', x.de ? veXep(x) : '', ...mang(kq.tra).slice(0, 4).map(q => { try { return veTra(q || {}); } catch (e) { console.error(e); return ''; } }),
@@ -354,13 +367,13 @@ window.HOI_AI = (() => {
     try {
       if (!n) throw new Error('Chưa đọc được sổ. Hãy thử lại.');
       if (Date.now() - (nho.doLuc || 0) > 7 * 864e5 || !nho.may.length) await doMay(nho.khoa).then(may => { nho.may = may; nho.doLuc = Date.now(); }, e => { if (e.ma === 401) throw e; });
-      const { j } = await hoiGem(...n); if (!D) { delete x.dang; x.loi = 'App đã khóa giữa chừng nên chưa làm gì. Hãy gửi lại.'; return; }
+      const { j } = await hoiGem(...n, x); if (!D) { delete x.dang; x.loi = 'App đã khóa giữa chừng nên chưa làm gì. Hãy gửi lại.'; return; }
       x.kq = { chu: chuS0(j.chu), tra: mang(j.tra).slice(0, 4), mo: mang(j.mo).slice(0, 3), hoi: mang(j.hoi).slice(0, 2) }; delete x.dang; dang = null;
       const g = ghiKhoan(j.ghi); if (g.length) x.ghi = g; const s = suaKhoan(j.sua, vg); if (s.length) x.ghi = [...(x.ghi || []), ...s];
       if (mang(j.xep).length) x.de = { kieu: 'xep', ds: doiXep(j.xep) }; else if (mang(j.tu_khoa).length) x.de = { kieu: 'tu', ds: doanXep(j.tu_khoa) };
       if (HA_DAN.test(kd(h))) { const ds = [...dsNho()], bo = new Set(mang(j.quen).map(String)), con = ds.filter(y => !bo.has(y.id)), moi = []; mang(j.nho).slice(0, 3).forEach(c => { const t = chuS(c, 160); if (t && !con.some(y => kd(y.chu) === kd(t))) { const m = { id: maSo(4), chu: t, luc: Date.now() }; con.push(m); moi.push(m); } }); if (moi.length || con.length !== ds.length) { await datNho(con); if (moi.length) x.nho = moi; } }
       if (!x.kq.chu && !x.ghi && !x.de && !x.kq.tra.length) x.kq.chu = 'Mình chưa hiểu ý bạn. Bạn nói rõ hơn được không?';
-    } catch (e) { x.loi = e.message; x.ma = e.ma; } finally { delete x.dang; dang = null; cat(); if (D && TR === 'ai') { veDs(); cuonCuoi(); } }
+    } catch (e) { x.loi = e.message; x.ma = e.ma; } finally { delete x.dang; delete x.cho; dang = null; cat(); if (D && TR === 'ai') { veDs(); cuonCuoi(); } }
   }
   const chuS0 = t => String(t == null ? '' : t).trim().slice(0, 8000);
   const cuonCuoi = () => requestAnimationFrame(() => { const e = khungDs && khungDs.lastElementChild; if (e && e.classList.contains('aiL')) e.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
