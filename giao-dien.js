@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const CHUA = 'Chưa phân loại', LA_APP = !!window.LA_APP;
-const PHIEN_BAN = '23, ngày 25/12';
+const PHIEN_BAN = '24, ngày 25/12';
 /* App trên iPhone cuộn trong khung giữa, còn lại thì cuộn cả trang. */
 const cuon = y => { const t=document.documentElement.classList.contains('ios-app')?$('trang'):null; if(y==null) return t?t.scrollTop:scrollY; if(t) t.scrollTop=y; else scrollTo(0,y); };
 const TAT = ''; // Link iCloud của phím tắt dùng chung, không chứa mã của ai.

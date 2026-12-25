@@ -307,12 +307,31 @@ window.HOI_AI = (() => {
     if (co) queueMicrotask(() => o.t.focus({ preventScroll: true }));
     return [el('div', { class: 'aiP' }, khungDs, el('div', { class: 'aiF' }, e, el('div', { class: 'phu aiG0' }, el('span', { chu: chuGui() + ' ' }), lk('Khóa và bộ nhớ', () => moCai()))))];
   }
+  /* Ba hình cho người chưa từng lấy khóa. Vẽ lại bằng manN như phần nối ngân hàng, không phải ảnh chụp trang của Google. */
+  const HINH_KHOA = [
+    ['Đăng nhập Gmail', 'Google hỏi điều khoản thì đánh dấu đồng ý rồi bấm tiếp.', [['tieu', 'Điều khoản sử dụng'], ['tich', 'Tôi đồng ý', 1, 1], ['phai', ['nut', 'Tiếp tục', 2]]]],
+    ['Tạo khóa', 'Danh sách đã có sẵn khóa thì bỏ qua bước này.', [['tieu', 'API Keys'], ['phai', ['nut', 'Create API key', 1]], ['duong'], ['chu', 'Chưa có khóa nào']]],
+    ['Chép khóa', 'Bấm vào khóa, chép nguyên cả chuỗi rồi quay lại đây.', [['tieu', 'API Keys'], ['o', 'Khóa của bạn', 'AQ.Ab8RN6…'], ['phai', ['nut', 'Copy key', 1]]]]
+  ];
+  const DANG_KHOA = /(?:AIza[\w-]{30,}|AQ\.[\w.-]{20,})/;
+  let daMoTrang = false;
   function caiKhoa() {
-    const k = el('input', { class: 'nhapo', type: 'password', autocomplete: 'off', placeholder: 'Dán khóa vào đây', 'aria-label': 'Khóa Gemini' }), loi = el('div', { class: 'loi', role: 'alert', hidden: true }), luu = el('button', { class: 'nut sang', chu: 'Bật Hỏi AI' });
-    luu.onclick = () => lamHop(luu, loi, async () => { const v = k.value.trim(); if (!/^[\w.-]{20,200}$/.test(v)) throw new Error('Chuỗi này không giống khóa Gemini. Hãy chép lại nguyên khóa.'); const may = await doMay(v).catch(e => { throw e.ma === 401 ? new Error('Google không nhận khóa này. Hãy chép lại, hoặc tạo khóa mới.') : e; }); Object.assign(nho, { khoa: v, may, het: {}, doLuc: Date.now() }); await cat(); dongHop(); if (TR === 'ai') ve(); else di('ai'); bao('Đã bật Hỏi AI'); }, 'Đang thử khóa…').then(x => { if (!x) k.focus(); });
-    return [el('div', { class: 'hep aiK' }, el('h2', { chu: 'Bật Hỏi AI bằng tài khoản Google của bạn' }), el('p', { chu: 'Nhắn để ghi chi tiêu, hỏi về sổ, hỏi cách dùng app. AI là Gemini của Google, chạy bằng khóa miễn phí của riêng bạn, không dùng chung với ai.' }),
-      el('ol', { class: 'lamN' }, el('li', {}, el('span', {}, 'Mở trang lấy khóa, đăng nhập bằng Gmail của bạn.')), el('li', {}, el('span', {}, 'Bấm ', el('b', { class: 'nutG', chu: 'Create API key' }), ', rồi chép khóa vừa hiện.')), el('li', {}, el('span', {}, 'Quay lại đây, dán vào ô dưới.'))),
-      el('div', {}, el('a', { class: 'nut', href: LAY_KHOA, target: '_blank', rel: 'noopener noreferrer', chu: 'Mở trang lấy khóa' })), k, loi, el('div', {}, luu),
+    const k = el('input', { class: 'nhapo', type: 'password', autocomplete: 'off', placeholder: 'Dán khóa vào đây', 'aria-label': 'Khóa Gemini' }), loi = el('div', { class: 'loi', role: 'alert', hidden: true }), luu = el('button', { class: 'nut', chu: 'Bật Hỏi AI' }), tay = el('div', { class: 'aiKt', hidden: true }, k, el('div', {}, luu));
+    const bat = async v => { const may = await doMay(v).catch(e => { throw e.ma === 401 ? new Error('Google không nhận khóa này. Hãy chép lại, hoặc tạo khóa mới.') : e; }); Object.assign(nho, { khoa: v, may, het: {}, doLuc: Date.now() }); await cat(); daMoTrang = false; dongHop(); if (TR === 'ai') ve(); else di('ai'); bao('Đã bật Hỏi AI'); };
+    const hienTay = () => { tay.hidden = false; nutTay.hidden = true; k.focus(); }, nutTay = lk('Dán bằng tay', hienTay);
+    const batTay = () => lamHop(luu, loi, async () => { const v = (k.value.match(DANG_KHOA) || [k.value.trim()])[0]; if (!/^[\w.-]{20,200}$/.test(v)) throw new Error('Chuỗi này không giống khóa Gemini. Hãy chép lại nguyên khóa.'); await bat(v); }, 'Đang thử khóa…').then(x => { if (!x) k.focus(); });
+    luu.onclick = batTay; k.addEventListener('keydown', e => { if (e.key === 'Enter') batTay(); }); k.addEventListener('paste', () => setTimeout(() => { if (DANG_KHOA.test(k.value) && !luu.disabled) batTay(); }));
+    // Chỉ lấy chuỗi đúng dạng khóa. Thứ khác đang nằm trong bộ nhớ tạm (mật khẩu, tin nhắn) thì không giữ, không gửi đi đâu.
+    const dan = el('button', { class: 'nut' + (daMoTrang ? ' sang' : ''), chu: 'Dán khóa và bật' });
+    dan.onclick = () => lamHop(dan, loi, async () => {
+      let v; try { v = await navigator.clipboard.readText(); } catch (e) { hienTay(); throw new Error('Máy chưa cho app đọc bộ nhớ tạm. Hãy giữ vào ô dưới rồi chọn Dán.'); }
+      const m = v.match(DANG_KHOA); if (!m) { hienTay(); throw new Error(v.trim() ? 'Thứ vừa chép không giống khóa Gemini. Hãy chép lại khóa, hoặc dán vào ô dưới.' : 'Chưa thấy khóa nào được chép. Hãy mở trang lấy khóa, chép khóa rồi bấm lại.'); }
+      await bat(m[0]);
+    }, 'Đang thử khóa…');
+    const mo1 = el('a', { class: 'nut' + (daMoTrang ? '' : ' sang'), href: LAY_KHOA, target: '_blank', rel: 'noopener noreferrer', chu: 'Mở trang lấy khóa', onclick: () => { daMoTrang = true; mo1.classList.remove('sang'); dan.classList.add('sang'); } });
+    return [el('div', { class: 'hep aiK' }, el('h2', { chu: 'Bật Hỏi AI bằng tài khoản Google của bạn' }), el('p', { chu: 'Nhắn để ghi chi tiêu, hỏi về sổ, hỏi cách dùng app. AI là Gemini của Google, chạy bằng khóa miễn phí của riêng bạn. Làm một lần trên mỗi máy.' }),
+      el('ol', { class: 'aiKh', tabindex: '0', 'aria-label': 'Ba bước lấy khóa' }, ...HINH_KHOA.map(([t, l, o], i) => el('li', {}, el('b', { chu: (i + 1) + '. ' + t }), phu(l), manN({ url: 'aistudio.google.com', o }, t)))), phu('Hình vẽ minh họa, trang của Google có thể khác đôi chút.'),
+      el('div', { class: 'hang' }, mo1, dan), loi, tay, el('div', {}, nutTay),
       el('section', { class: 'viec doc aiY' }, el('div', {}, el('b', { chu: 'Nên biết trước khi bật' }), dsCham(['Gửi cho Gemini: câu bạn gõ, tên các nhóm' + (coTong() ? ', tổng tiền từng nhóm mỗi tháng' : '') + ' và điều bạn dặn nhớ.', 'Không gửi: từng khoản trong sổ, nội dung chuyển khoản, nơi chi, số dư. Máy bạn tự tra những phần này.', 'Với khóa miễn phí, Google được dùng nội dung gửi lên để cải thiện sản phẩm và có thể có người đọc. Đừng gõ số tài khoản hay mật khẩu.', 'Google yêu cầu người dùng khóa từ 18 tuổi. Mỗi khóa có số lượt hỏi miễn phí giới hạn trong ngày.', 'Khóa được mã hóa và chỉ nằm trên máy này. Máy khác thì dán lại một lần.']))))];
   }
   function moCai() {
