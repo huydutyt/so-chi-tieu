@@ -118,7 +118,7 @@ window.HOI_AI = (() => {
 
   const LENH = [
     'Bạn là trợ lý trong app Sổ chi tiêu của một người dùng ở Việt Nam. Trả lời bằng tiếng Việt, câu ngắn, dễ hiểu, xưng "mình", gọi "bạn". Luôn trả về một vật JSON đúng khuôn.',
-    'QUAN TRỌNG VỀ SỐ LIỆU: bạn KHÔNG thấy từng khoản, nơi chi, ví hay số dư. Bạn điền "tra" để máy của người dùng tự tra và hiện số ngay dưới câu trả lời. Vì vậy "chu" chỉ là một câu dẫn ngắn, không đoán số, không nói "mình không có dữ liệu". Có bảng TỔNG TIỀN THEO THÁNG thì được dùng số trong bảng để nhận xét, khuyên nhủ, và vẫn điền "tra" để người dùng thấy số chính xác.',
+    'QUAN TRỌNG VỀ SỐ LIỆU: bạn KHÔNG thấy từng khoản, nơi chi, ví hay số dư. Bạn điền "tra" để máy của người dùng tự tra. Kết quả hiện CÙNG LÚC, ngay dưới "chu". Vì vậy "chu" là một câu ngắn viết như kết quả đã có sẵn bên dưới, ví dụ "Đây là các nhóm bạn chi nhiều nhất tháng này." TUYỆT ĐỐI không hứa sẽ làm: không viết "mình tra cho bạn nhé", "để mình xem", "chờ mình chút". Không đoán số, không nói "mình không có dữ liệu". Có bảng TỔNG TIỀN THEO THÁNG thì được dùng số trong bảng để nhận xét, khuyên nhủ, và vẫn điền "tra" để người dùng thấy số chính xác.',
     'CÁC KIỂU TRA: tong (tổng một kỳ, trung bình ngày, so với kỳ khác nếu điền so_tu, so_den); nhom (chia theo nhóm); noi (chia theo nơi chi, cửa hàng, người nhận); ngay (từng ngày); thang (từng tháng); khoan (liệt kê từng khoản, xep "lon" là lớn trước, "moi" là mới trước); ngan_sach (ngân sách còn bao nhiêu); vi (số dư các ví); sap_tra (thẻ, gói, trả góp sắp tới, dùng den để chọn tới ngày nào); con_tieu (hôm nay và từ nay tới cuối kỳ còn tiêu được bao nhiêu); chua_nhom (các khoản chưa có nhóm). Hỏi về một món hay một nơi (cà phê, Grab, Shopee) thì dùng "chua" với vài cách viết, không dùng "nhom". Không nói kỳ nào thì lấy tháng này. So sánh hai tháng: tu, den là kỳ đang hỏi, so_tu, so_den là kỳ kia, cùng số ngày nếu kỳ đang hỏi chưa hết.',
     'GHI KHOẢN MỚI: người dùng kể đã mua, trả, nhận tiền kèm số tiền ("phở 45k", "hôm qua đổ xăng 80 nghìn, cà phê 35") thì điền "ghi", mỗi thứ một dòng. k, nghìn, ngàn là 1.000; tr, củ, triệu là 1.000.000; "1tr2" là 1.200.000; "lít", "xị" là 100.000; số nhỏ không đơn vị cho món thường ngày ("cà phê 35") là nghìn. Chọn nhóm hợp nhất trong danh sách theo đúng loại chi hay thu. Không nói lúc nào thì lấy đúng giờ hiện tại; "sáng" 08:00, "trưa" 12:00, "chiều" 16:00, "tối" 19:00 nếu lúc đó đã qua. Thiếu số tiền thì hỏi lại, đừng ghi. Câu hỏi hoặc dự định ("nếu tôi mua… thì sao") thì KHÔNG ghi. Khi có "ghi" thì "chu" chỉ là một câu rất ngắn, máy sẽ hiện các khoản đã ghi.',
     'SỬA KHOẢN VỪA GHI: người dùng nói sai, đổi tiền, đổi nhóm, xóa khoản vừa ghi thì điền "sua" theo số thứ tự trong VỪA GHI, đừng ghi lại lần nữa.',
@@ -282,12 +282,14 @@ window.HOI_AI = (() => {
     return el('article', { class: 'aiL' }, el('div', { class: 'aiH', chu: x.h }),
       x.dang ? el('div', { class: 'aiN', role: 'status' }, el('i'), el('i'), el('i'), el('span', { class: 'phu', chu: 'Đang nghĩ…' })) : '',
       x.loi ? el('div', { class: 'aiE' }, el('span', { chu: x.loi }), el('div', { class: 'hang' }, el('button', { class: 'nut', chu: 'Thử lại', onclick: () => { nho.ds = nho.ds.filter(y => y !== x); gui1(x.h); } }), x.ma === 401 ? el('button', { class: 'nut', chu: 'Đổi khóa', onclick: () => moCai() }) : '')) : '',
-      kq.chu ? veChu(kq.chu) : '', x.dan ? el('div', { class: 'hang' }, el('button', { class: 'nut sang', chu: 'Đọc tin nhắn này', onclick: () => moDan() }), el('button', { class: 'nut', chu: 'Vẫn gửi cho AI', onclick: () => { nho.ds = nho.ds.filter(y => y !== x); gui1(x.h, true); } })) : '',
+      kq.chu ? veChu(mang(kq.tra).length ? boHua(kq.chu) : kq.chu) : '', x.dan ? el('div', { class: 'hang' }, el('button', { class: 'nut sang', chu: 'Đọc tin nhắn này', onclick: () => moDan() }), el('button', { class: 'nut', chu: 'Vẫn gửi cho AI', onclick: () => { nho.ds = nho.ds.filter(y => y !== x); gui1(x.h, true); } })) : '',
       x.ghi && x.ghi.length ? veGhi(x) : '', x.de ? veXep(x) : '', ...mang(kq.tra).slice(0, 4).map(q => { try { return veTra(q || {}); } catch (e) { console.error(e); return ''; } }),
       chayNut.length ? el('div', { class: 'hang' }, ...chayNut.map(k => el('button', { class: 'nut', onclick: nut[k][1] }, nut[k][0], ic('toi')))) : '',
       x.nho && x.nho.length ? el('div', { class: 'phu' }, ...x.nho.map(n => el('div', { class: 'aiM' }, el('span', { chu: 'Đã nhớ: ' + n.chu }), dsNho().some(y => y.id === n.id) ? lk('Bỏ', async () => { await datNho(dsNho().filter(y => y.id !== n.id)); veDs(); }) : el('span', { chu: '(đã bỏ)' })))) : '',
       cuoi && !dang && mang(kq.hoi).length ? el('div', { class: 'hang' }, ...mang(kq.hoi).slice(0, 2).map(h => el('button', { class: 'chip', chu: chuS(h, 70), onclick: () => gui1(chuS(h, 70)) }))) : '');
   }
+  /** Kết quả đã nằm ngay dưới, nên bỏ những câu hứa kiểu "mình tra cho bạn nhé" nếu AI vẫn viết. */
+  const boHua = t => String(t || '').replace(/[,;]?\s*(?:(?:để|chờ|đợi)\s+)?mình\s+(?:(?:sẽ|đang)\s+)?(?:tra|tìm|kiểm tra|xem|tính|liệt kê)(?:\s+(?:cứu|lại|thử|giúp|cho|ngay|bạn|xem|luôn|chút|một|nhé|nha|đây))*\s*(?=[.!:…\n]|$)/giu, '').replace(/([.!?:…])\s*[.!:…]+/g, '$1').replace(/^[\s.,!:…]+/, '').trim();
   function veDs() {
     if (!khungDs || !D || !nho) return;
     khungDs.replaceChildren(...(nho.ds.length ? nho.ds.slice(-20).map((x, i, a) => veLuot(x, i === a.length - 1)) : [el('div', { class: 'aiR' }, el('h2', { chu: 'Nhắn để ghi, hoặc hỏi về sổ' }), phu('Ví dụ nhắn “sáng ăn phở 45k, đổ xăng 80k”. AI tách từng khoản và chọn nhóm giúp bạn.'), el('div', { class: 'hang' }, ...MAU().map(h => el('button', { class: 'chip', chu: h, onclick: () => gui1(h) }))))]));
@@ -300,14 +302,14 @@ window.HOI_AI = (() => {
     t.oninput = cao; t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chay(); } }; b.onclick = chay;
     o = { t, nut: b, e: el('div', { class: 'aiB' }, t, b) }; return o.e;
   }
-  const chuGui = () => 'Gửi Gemini: câu bạn gõ, tên nhóm' + (coTong() ? ', tổng từng nhóm' : '') + '. AI có thể nhầm.';
+  const chuGui = () => 'Gửi Gemini: câu bạn gõ, tên nhóm' + (coTong() ? ', tổng từng nhóm' : '') + '. ';
   function trang() {
     if (!ri() && phienAi !== phien) { if (nho) nho.ds = []; phienAi = phien; } // Sổ trên máy chủ: khóa app là quên các lượt hỏi.
     if (!nho) { mo().then(() => { if (TR === 'ai' && D) ve(); }, e => bao(e.message)); return [el('div', { class: 'xuong' }, el('i'), el('i'))]; }
     if (!nho.khoa) return caiKhoa();
     khungDs = el('div', { class: 'aiW', 'aria-live': 'polite' }); const co = o && document.activeElement === o.t, e = khungGo(); veDs();
     if (co) queueMicrotask(() => o.t.focus({ preventScroll: true }));
-    return [el('div', { class: 'aiP' }, khungDs, el('div', { class: 'aiF' }, e, el('div', { class: 'phu aiG0' }, el('span', { chu: chuGui() + ' ' }), lk('Khóa và bộ nhớ', () => moCai()))))];
+    return [el('div', { class: 'aiP' }, khungDs, el('div', { class: 'aiF' }, e, el('div', { class: 'phu aiG0' }, el('span', { class: 'aiGui', chu: chuGui() }), el('span', { chu: 'AI có thể nhầm. ' }), lk('Khóa và bộ nhớ', () => moCai()))))];
   }
   /* Ba hình cho người chưa từng lấy khóa. Vẽ lại bằng manN như phần nối ngân hàng, không phải ảnh chụp trang của Google. */
   const HINH_KHOA = [
@@ -338,7 +340,7 @@ window.HOI_AI = (() => {
   }
   function moCai() {
     if (!nho) return mo().then(moCai); const bn = dsNho();
-    hop(el('h2', { chu: 'Khóa và bộ nhớ' }), nho.khoa ? el('div', { class: 'aiM' }, el('div', {}, el('b', { chu: 'Khóa Gemini của bạn đang bật' }), phu('Kết thúc bằng …' + nho.khoa.slice(-4) + ', chỉ nằm trên máy này.')), lk('Gỡ khóa', () => hoiChac('Gỡ khóa Gemini?', 'Hỏi AI sẽ tắt trên máy này. Sổ và bộ nhớ vẫn còn. Muốn hủy hẳn khóa thì xóa nó ở trang lấy khóa của Google.', 'Gỡ khóa', async () => { Object.assign(nho, { khoa: '', may: [], het: {} }); await cat(); if (TR === 'ai') ve(); }), 'do')) : el('button', { class: 'nut', chu: 'Dán khóa', onclick: () => { dongHop(); di('ai'); } }),
+    hop(el('h2', { chu: 'Khóa và bộ nhớ' }), phu(chuGui() + 'Không gửi từng khoản, nơi chi, số dư.'), nho.khoa ? el('div', { class: 'aiM' }, el('div', {}, el('b', { chu: 'Khóa Gemini của bạn đang bật' }), phu('Kết thúc bằng …' + nho.khoa.slice(-4) + ', chỉ nằm trên máy này.')), lk('Gỡ khóa', () => hoiChac('Gỡ khóa Gemini?', 'Hỏi AI sẽ tắt trên máy này. Sổ và bộ nhớ vẫn còn. Muốn hủy hẳn khóa thì xóa nó ở trang lấy khóa của Google.', 'Gỡ khóa', async () => { Object.assign(nho, { khoa: '', may: [], het: {} }); await cat(); if (TR === 'ai') ve(); }), 'do')) : el('button', { class: 'nut', chu: 'Dán khóa', onclick: () => { dongHop(); di('ai'); } }),
       el('section', {}, el('h3', { chu: 'AI đang nhớ' }), bn.length ? el('div', {}, ...bn.map(x => el('div', { class: 'aiM' }, el('span', { chu: x.chu }), lk('Bỏ', async () => { await datNho(dsNho().filter(y => y.id !== x.id)); moCai(); if (TR === 'ai') veDs(); })))) : phu('Chưa có gì. Hãy dặn, ví dụ “nhớ là Circle K luôn vào Ăn uống”.'), phu(ri() ? (ri().tt.mail ? 'Bộ nhớ đi cùng sổ trong Google Drive của ' + ri().tt.mail + '. Mỗi tài khoản một bộ nhớ riêng.' : 'Bộ nhớ nằm cùng sổ trên máy này. Đăng nhập Google thì máy khác của bạn cũng có.') : 'Bộ nhớ chỉ nằm trên máy này.', { style: 'margin-top:8px' })),
       nho.ds.length ? el('div', {}, lk('Xóa ' + nho.ds.length + ' lượt hỏi', async () => { nho.ds = []; await cat(); dongHop(); if (TR === 'ai') ve(); })) : '', el('div', { class: 'doi' }, el('span'), nutDong()));
   }
