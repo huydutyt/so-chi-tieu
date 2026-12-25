@@ -13,6 +13,7 @@ window.HOI_AI = (() => {
     if (nho) return nho;
     const [k, b] = await Promise.all(['ai-k', 'ai'].map(x => NOI.kho('readonly', s => s.get(x))));
     let v = {}; if (k && b) try { v = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.iv }, k, b.ma))); } catch (e) { v = {}; }
+    if (v.may) v.may = v.may.filter(laNhe); // Máy đã bật từ bản 24 còn nhớ cả mẫu mạnh: bỏ ra.
     return nho = nho || { khoa: '', may: [], het: {}, nhoM: [], ds: [], ...v };
   }
   let hang = Promise.resolve();
@@ -46,12 +47,13 @@ window.HOI_AI = (() => {
     if (r.status >= 500) throw baoMa(r.status, 'Gemini đang quá tải. Thử lại sau ít phút.');
     throw baoMa(r.status, 'Gemini báo lỗi ' + r.status + '. ' + loi.slice(0, 160));
   }
-  /** Tên các mẫu Flash khóa này dùng được: mới trước cũ sau, bản nhẹ để cuối. Google ra mẫu mới thì app tự theo. */
+  /** Chỉ dùng mẫu nhẹ Flash-Lite: lượt miễn phí nhiều, trả lời nhanh (Huy chốt 26/12/2026). Mới trước cũ sau, Google ra mẫu mới thì app tự theo. */
+  const laNhe = m => /-flash-lite(-preview)?$/.test(m);
   async function doMay(khoa) {
-    const ds = ((await gui('models?pageSize=200', null, khoa)).models || []).filter(x => !x.supportedGenerationMethods || x.supportedGenerationMethods.includes('generateContent')).map(x => String(x.name).replace('models/', '')).filter(x => /^gemini-[\d.]+-flash(-lite)?(-preview)?$/.test(x) && parseFloat(x.slice(7)) >= 2.5);
-    const hang1 = x => (/lite/.test(x) ? 2 : 0) + (/preview/.test(x) ? 1 : 0), ra = ds.sort((a, b) => hang1(a) - hang1(b) || parseFloat(b.slice(7)) - parseFloat(a.slice(7)));
-    if (!ra.length) throw baoMa(404, 'Khóa này chưa có mẫu Gemini nào dùng được.');
-    return [...ra.filter(x => hang1(x) === 0).slice(0, 4), ...ra.filter(x => hang1(x) === 1).slice(0, 1), ...ra.filter(x => hang1(x) === 2).slice(0, 2)];
+    const ds = ((await gui('models?pageSize=200', null, khoa)).models || []).filter(x => !x.supportedGenerationMethods || x.supportedGenerationMethods.includes('generateContent')).map(x => String(x.name).replace('models/', '')).filter(x => /^gemini-[\d.]+-flash-lite(-preview)?$/.test(x) && parseFloat(x.slice(7)) >= 2.5);
+    const thu = x => /preview/.test(x) ? 1 : 0, ra = ds.sort((a, b) => thu(a) - thu(b) || parseFloat(b.slice(7)) - parseFloat(a.slice(7)));
+    if (!ra.length) throw baoMa(404, 'Khóa này chưa có mẫu Gemini nhẹ nào dùng được.');
+    return ra.slice(0, 3);
   }
   function thanHoi(may, lenh, luot) {
     const g = {}; if (parseFloat(may.slice(7)) >= 3 && khuon < 2) g.thinkingConfig = { thinkingLevel: 'low' };
@@ -69,7 +71,7 @@ window.HOI_AI = (() => {
       throw baoMa(502, u.finishReason === 'MAX_TOKENS' ? 'Câu trả lời dài quá. Hãy hỏi hẹp hơn.' : 'Gemini trả lời chưa đúng khuôn. Hãy thử lại.');
     }
   }
-  /** Mẫu mạnh hỏi trước. Báo bận thì sang mẫu kế ngay; chậm quá 10 giây thì hỏi thêm một mẫu nữa, ai xong trước lấy trước. */
+  /** Hỏi từng mẫu nhẹ. Báo bận thì sang mẫu kế ngay; chậm quá 8 giây thì hỏi thêm một mẫu nữa, ai xong trước lấy trước. */
   function hoiGem(lenh, luot) {
     const nay = ngayMy(), ds = nho.may.filter(m => nho.het[m] !== nay);
     if (!ds.length) return Promise.reject(baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.'));
@@ -79,7 +81,7 @@ window.HOI_AI = (() => {
       const tiep = () => {
         if (xong) return; clearTimeout(hen);
         if (i >= ds.length) { if (!chay) thoi(() => loi(nho.may.every(m => nho.het[m] === nay) ? baoMa(429, 'Khóa của bạn đã hết lượt miễn phí hôm nay. Google cấp lại khoảng 14 đến 15 giờ mỗi ngày.') : cuoi)); return; }
-        const may = ds[i++]; chay++; hen = setTimeout(() => { if (chay < 2) tiep(); }, 10000);
+        const may = ds[i++]; chay++; hen = setTimeout(() => { if (chay < 2) tiep(); }, 8000);
         motMay(may, lenh, luot, dung.signal).then(r => thoi(() => ok(r)), e => {
           chay--; if (xong) return; if (e.ngay) { nho.het = { ...nho.het, [may]: nay }; cat(); }
           if (e.ma === 401 || e.ma === 451) return thoi(() => loi(e)); cuoi = cuoi && cuoi.ma >= 500 ? cuoi : e; tiep();
@@ -349,7 +351,7 @@ window.HOI_AI = (() => {
     nho.ds = [...truoc, x].slice(-20); veDs(); cuonCuoi();
     try {
       if (!n) throw new Error('Chưa đọc được sổ. Hãy thử lại.');
-      if (Date.now() - (nho.doLuc || 0) > 7 * 864e5) await doMay(nho.khoa).then(may => { nho.may = may; nho.doLuc = Date.now(); }, e => { if (e.ma === 401) throw e; });
+      if (Date.now() - (nho.doLuc || 0) > 7 * 864e5 || !nho.may.length) await doMay(nho.khoa).then(may => { nho.may = may; nho.doLuc = Date.now(); }, e => { if (e.ma === 401) throw e; });
       const { j } = await hoiGem(...n); if (!D) { delete x.dang; x.loi = 'App đã khóa giữa chừng nên chưa làm gì. Hãy gửi lại.'; return; }
       x.kq = { chu: chuS0(j.chu), tra: mang(j.tra).slice(0, 4), mo: mang(j.mo).slice(0, 3), hoi: mang(j.hoi).slice(0, 2) }; delete x.dang; dang = null;
       const g = ghiKhoan(j.ghi); if (g.length) x.ghi = g; const s = suaKhoan(j.sua, vg); if (s.length) x.ghi = [...(x.ghi || []), ...s];
