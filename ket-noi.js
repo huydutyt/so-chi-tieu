@@ -115,7 +115,7 @@ window.LA_APP = true;
     }
     catch (e) { if (!lan && navigator.onLine !== false && ham === 'goiHam' && /^lay/.test(a[1])) { await new Promise(x => setTimeout(x, 1500)); return goi(ham, a, 1, san && null); } throw e; }
     if (r.ok) return r.kq;
-    if (r.loi === 'MAY_LA') { may = null; daNgat = true; await hangBan.catch(() => {}); await kho('readwrite', s => { ['ban', 'kb', 'khoa'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep(true).then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
+    if (r.loi === 'MAY_LA') { may = null; daNgat = true; await hangBan.catch(() => {}); await kho('readwrite', s => { ['ban', 'kb', 'khoa', 'ai', 'ai-k'].forEach(x => s.delete(x)); return s.delete('may'); }); ghep(true).then(() => location.reload()); $('ghepLoi').textContent = 'Máy này đã bị ngắt. Muốn dùng tiếp thì ghép lại.'; throw new Error('Máy này chưa được ghép.'); }
     throw new Error(r.loi);
   }
 
